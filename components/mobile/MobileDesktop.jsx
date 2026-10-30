@@ -934,21 +934,6 @@ function MobileWelcomeBody({
       />
       {typingDone ? (
         <>
-          <FadeInLine delay={skipTyping ? 0 : 120}>
-            <p
-              style={{
-                fontFamily: "'DM Sans', sans-serif",
-                fontSize: "clamp(13px, 3.4vw, 15px)",
-                letterSpacing: "0.01em",
-                textTransform: "none",
-                color: "rgba(255, 226, 200, 0.88)",
-                margin: "0",
-                lineHeight: 1.5,
-              }}
-            >
-              {about.lede}
-            </p>
-          </FadeInLine>
           {!skipTyping ? (
             <motion.p
               className="mobile-scroll-hint"

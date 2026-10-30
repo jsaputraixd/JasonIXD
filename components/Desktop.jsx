@@ -66,7 +66,7 @@ import {
 import { incrementCoffeeCount } from "@/lib/coffeeCounter";
 import { readIconOffset, writeIconOffset } from "@/lib/desktopIconPositions";
 import WelcomeAsciiPortrait from "@/components/WelcomeAsciiPortrait";
-import { TypedLine, FadeInLine, BlinkCursor } from "@/components/TypedLine";
+import { TypedLine, BlinkCursor } from "@/components/TypedLine";
 import {
   DesktopVaultBreachOverlay,
   MobileVaultKeyhole,
@@ -1175,14 +1175,7 @@ function WelcomeBody({
   const s = layoutScale;
   const px = Math.round;
   const mono = px(16 * s);
-  const [typingDone, setTypingDone] = useState(skipTyping);
-
-  useEffect(() => {
-    if (skipTyping) setTypingDone(true);
-  }, [skipTyping]);
-
   const handleLinesComplete = useCallback(() => {
-    setTypingDone(true);
     onTypingComplete?.();
   }, [onTypingComplete]);
 
@@ -1245,22 +1238,6 @@ function WelcomeBody({
           display: "block",
         }}
       />
-      {typingDone ? (
-        <FadeInLine delay={skipTyping ? 0 : 120}>
-          <p
-            style={{
-              fontFamily: "'DM Sans', sans-serif",
-              fontSize: Math.max(12, px(14 * s)),
-              lineHeight: 1.5,
-              color: "rgba(255, 226, 200, 0.88)",
-              margin: `${px(14 * s)}px 0 0`,
-              maxWidth: "36em",
-            }}
-          >
-            {about.lede}
-          </p>
-        </FadeInLine>
-      ) : null}
     </div>
   );
 }
