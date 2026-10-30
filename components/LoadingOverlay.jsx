@@ -14,12 +14,12 @@ import { preloadPortfolioAssets } from "@/lib/preloadPortfolio";
 
 const EASE = [0.16, 1, 0.3, 1];
 
-const START_MS = 150;
-const WORD_DURATION_S = 0.8;
-const WORD_STAGGER_S = 0.4;
-/** Time from tagline show → exit starts (words finish ~1.6s in). */
-const TAGLINE_HOLD_MS = 2300;
-const EXIT_FADE_MS = 500;
+const START_MS = 240;
+const WORD_DURATION_S = 1;
+const WORD_STAGGER_S = 0.52;
+/** Time from tagline show → exit starts (words finish ~2s in). */
+const TAGLINE_HOLD_MS = 3300;
+const EXIT_FADE_MS = 650;
 
 const TAGLINE_WORDS = ["Dream.", "Think.", "Build."];
 
@@ -88,7 +88,7 @@ export default function LoadingOverlay() {
       try {
         if (reduced) {
           setShowTagline(true);
-          await delay(1200, signal);
+          await delay(1500, signal);
           setExiting(true);
           await delay(EXIT_FADE_MS, signal);
           setVisible(false);

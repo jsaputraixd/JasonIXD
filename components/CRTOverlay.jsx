@@ -141,21 +141,6 @@ export default function CRTOverlay() {
         }}
       />
 
-      {/* ─── TOP GLASS REFLECTION — implies curved face ─── */}
-      <div
-        style={{
-          position: "absolute",
-          top: 0,
-          left: "5%",
-          right: "5%",
-          height: "22%",
-          background:
-            "linear-gradient(to bottom, rgba(255,255,255,0.05) 0%, transparent 100%)",
-          mixBlendMode: "screen",
-          borderRadius: "0 0 50% 50% / 0 0 100% 100%",
-        }}
-      />
-
       {/* ─── BOTTOM GLASS REFLECTION (curve back-light) ─── */}
       <div
         style={{

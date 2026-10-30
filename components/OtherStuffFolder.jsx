@@ -409,8 +409,7 @@ function MediaLightbox({ item, onClose }) {
         alignItems: "center",
         justifyContent: "center",
         padding: 24,
-        background: "rgba(6, 4, 3, 0.88)",
-        backdropFilter: "blur(6px)",
+        background: "rgba(6, 4, 3, 0.92)",
       }}
     >
       <motion.div
