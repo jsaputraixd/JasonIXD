@@ -2289,14 +2289,42 @@ video {
 
 /* CRT tracking band animation — global to avoid hydration mismatches */
 @keyframes crt-roll {
-  0%   { top: -10%; opacity: 0; }
+  0%   { transform: translate3d(0, -10vh, 0); opacity: 0; }
   5%   { opacity: 1; }
   95%  { opacity: 1; }
-  100% { top: 110%; opacity: 0; }
+  100% { transform: translate3d(0, 110vh, 0); opacity: 0; }
 }
 
 .crt-roll-band {
+  top: 0;
   animation: crt-roll 14s linear infinite;
+  will-change: transform;
+}
+
+/* Looping blinks as CSS, so they run on the compositor instead of the JS frame loop */
+@keyframes cursor-blink {
+  0%, 50% { opacity: 1; }
+  50.01%, 100% { opacity: 0; }
+}
+
+@keyframes soft-pulse {
+  0%, 100% { opacity: var(--pulse-min, 0.35); }
+  50% { opacity: var(--pulse-max, 1); }
+}
+
+.cursor-blink {
+  animation: cursor-blink 1s linear infinite;
+}
+
+.soft-pulse {
+  animation: soft-pulse var(--pulse-duration, 2.2s) ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cursor-blink,
+  .soft-pulse {
+    animation: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

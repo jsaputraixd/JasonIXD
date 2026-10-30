@@ -136,14 +136,8 @@ function ScrollTypedParagraph({
 
 function BlinkCursor() {
   return (
-    <motion.span
-      animate={{ opacity: [1, 1, 0, 0] }}
-      transition={{
-        duration: 1,
-        times: [0, 0.5, 0.5, 1],
-        repeat: Infinity,
-        ease: "linear",
-      }}
+    <span
+      className="cursor-blink"
       style={{
         display: "inline-block",
         width: "0.55em",

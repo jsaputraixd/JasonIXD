@@ -86,6 +86,11 @@ export default function ProjectDockCarousel({
 
     let raf = 0;
     let last = performance.now();
+    let onScreen = true;
+    const io = new IntersectionObserver(([entry]) => {
+      onScreen = entry.isIntersecting;
+    });
+    io.observe(mask);
 
     const loopWidth = () => {
       // Two identical sets — one set is half the track
@@ -187,7 +192,7 @@ export default function ProjectDockCarousel({
       const dt = Math.min(64, Math.max(0, now - last));
       last = now;
       if (reduceMotion) return;
-      if (dt <= 0 || document.hidden || draggingRef.current) return;
+      if (dt <= 0 || document.hidden || !onScreen || draggingRef.current) return;
       if (now < pauseUntilRef.current) return;
       const half = loopWidth();
       // Content may still be measuring on first frames
@@ -205,6 +210,7 @@ export default function ProjectDockCarousel({
 
     return () => {
       cancelAnimationFrame(raf);
+      io.disconnect();
       window.clearTimeout(wheelSoundClear);
       wheelingRef.current = false;
       mask.removeEventListener("wheel", onWheel);

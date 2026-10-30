@@ -378,10 +378,9 @@ function MobileOpenForWorkStrip() {
         textDecoration: "none",
       }}
     >
-      <motion.span
+      <span
         aria-hidden
-        animate={{ opacity: [0.35, 1, 0.35] }}
-        transition={{ duration: 2.2, repeat: Infinity, ease: "easeInOut" }}
+        className="soft-pulse"
         style={{
           width: 6,
           height: 6,
@@ -935,26 +934,28 @@ function MobileWelcomeBody({
       {typingDone ? (
         <>
           {!skipTyping ? (
-            <motion.p
-              className="mobile-scroll-hint"
+            <motion.div
               initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: [0.35, 0.85, 0.35], y: 0 }}
-              transition={{
-                opacity: { duration: 2.4, repeat: Infinity, ease: "easeInOut" },
-                y: { duration: 0.5, delay: 0.35 },
-              }}
-              style={{
-                margin: "18px 0 0",
-                textAlign: "center",
-                fontFamily: "'VT323', monospace",
-                fontSize: 12,
-                letterSpacing: "0.22em",
-                textTransform: "uppercase",
-                color: "rgba(255, 180, 112, 0.55)",
-              }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.5, delay: 0.35 }}
             >
-              ▼ scroll to explore
-            </motion.p>
+              <p
+                className="mobile-scroll-hint soft-pulse"
+                style={{
+                  "--pulse-max": 0.85,
+                  "--pulse-duration": "2.4s",
+                  margin: "18px 0 0",
+                  textAlign: "center",
+                  fontFamily: "'VT323', monospace",
+                  fontSize: 12,
+                  letterSpacing: "0.22em",
+                  textTransform: "uppercase",
+                  color: "rgba(255, 180, 112, 0.55)",
+                }}
+              >
+                ▼ scroll to explore
+              </p>
+            </motion.div>
           ) : null}
         </>
       ) : null}
