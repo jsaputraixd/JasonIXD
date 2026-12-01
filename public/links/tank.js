@@ -282,43 +282,43 @@ const SPECIES = {
   betta: { wk: 7.2, we: 1.8, L: 1.0, a: .75, b: .6, tmin: .32, top: .15, bot: .15, wid: .095, hump: 0, eyeU: .1, eyeR: .032,
     col: { base: [.1, .2, .65], tail: [.2, .45, .95], back: [.05, .1, .4], belly: [.35, .55, .95], rim: [.3, .5, 1], iri: .8, metal: .7, scale: 26 },
     fins: [
-      { kind: "tail", shape: "moon", h: .075, spread: 1.5, len: 1.2, amp: .2, trail: .25, nq: 30, ns: 22,
+      { kind: "tail", shape: "moon", h: .075, spread: 1.5, len: 1.62, amp: 0.320, trail: 0.45, nq: 30, ns: 22,
         look: { c0: [.15, .35, .95], c1: [.25, .5, 1], c2: [.5, .3, .95], cs: [1, .2, .3], sAmt: .85, a0: .9, a1: .55, rays: 28, frill: 14 } },
-      { kind: "line", side: "top", u: [.42, .82], ang: [1.2, .35], len: [.35, .8], amp: .1, trail: .3, nq: 16, ns: 18,
+      { kind: "line", side: "top", u: [.42, .82], ang: [1.2, .35], len: [0.47, 1.08], amp: 0.160, trail: 0.50, nq: 16, ns: 18,
         look: { c0: [.15, .35, .9], c1: [.3, .55, 1], c2: [.55, .75, 1], cs: [1, .25, .35], sAmt: .5, a0: .85, a1: .5, rays: 14, frill: 10 } },
-      { kind: "line", side: "bot", u: [.3, .95], ang: [-1.4, -.45], len: [.3, .8], amp: .1, trail: .3, nq: 20, ns: 18,
+      { kind: "line", side: "bot", u: [.3, .95], ang: [-1.4, -.45], len: [0.41, 1.08], amp: 0.160, trail: 0.50, nq: 20, ns: 18,
         look: { c0: [.9, .12, .18], c1: [1, .25, .3], c2: [.3, .4, 1], cs: [.3, .4, 1], sAmt: .35, a0: .9, a1: .55, rays: 18, frill: 10 } },
-      { kind: "pair", u: .33, ang: -1.3, len: .6, zs: .25, amp: .06, trail: .4, nq: 5, ns: 16,
+      { kind: "pair", u: .33, ang: -1.3, len: 0.81, zs: .25, amp: 0.096, trail: 0.60, nq: 5, ns: 16,
         look: { c0: [.9, .15, .2], c1: [1, .3, .35], c2: [1, .6, .6], cs: [1, 1, 1], sAmt: 0, a0: .85, a1: .5, rays: 3, frill: 4 } },
-      { kind: "pair", mid: 1, flap: 1, u: .24, ang: -.45, len: .17, zs: .8, amp: .03, trail: .2, nq: 8, ns: 8,
+      { kind: "pair", mid: 1, flap: 1, u: .24, ang: -.45, len: 0.23, zs: .8, amp: 0.048, trail: 0.40, nq: 8, ns: 8,
         look: { c0: [.5, .65, 1], c1: [.7, .8, 1], c2: [.9, .95, 1], cs: [1, 1, 1], sAmt: 0, a0: .35, a1: .15, rays: 8, frill: 6 } },
     ] },
   gold: { L: 1.0, a: .85, b: .55, tmin: .2, top: .25, bot: .25, wid: .16, hump: .25, eyeU: .13, eyeR: .04,
     col: { base: [1, .45, .1], tail: [1, .4, .08], back: [.9, .3, .05], belly: [1, .8, .45], rim: [1, .6, .3], iri: 0, metal: 1.1, scale: 18 },
     fins: [
-      { kind: "tail", shape: "fork", twin: 1, h: .06, spread: .8, droop: -.15, len: 1.2, amp: .22, trail: .45, nq: 26, ns: 22,
+      { kind: "tail", shape: "fork", twin: 1, h: .06, spread: .8, droop: -.15, len: 1.62, amp: 0.352, trail: 0.65, nq: 26, ns: 22,
         look: { c0: [1, .42, .08], c1: [1, .6, .22], c2: [1, .93, .85], cs: [1, 1, .95], sAmt: .35, a0: .9, a1: .35, rays: 22, frill: 10 } },
-      { kind: "line", side: "top", u: [.26, .6], ang: [1.5, .55], len: [.55, .2], amp: .08, trail: .25, nq: 14, ns: 16,
+      { kind: "line", side: "top", u: [.26, .6], ang: [1.5, .55], len: [0.74, 0.27], amp: 0.128, trail: 0.45, nq: 14, ns: 16,
         look: { c0: [1, .42, .08], c1: [1, .55, .2], c2: [1, .9, .8], cs: [1, 1, .95], sAmt: .25, a0: .85, a1: .4, rays: 12, frill: 8 } },
-      { kind: "line", side: "bot", pair: 1, u: [.66, .82], ang: [-1.1, -.6], len: [.35, .25], amp: .08, trail: .3, nq: 8, ns: 12,
+      { kind: "line", side: "bot", pair: 1, u: [.66, .82], ang: [-1.1, -.6], len: [0.47, 0.34], amp: 0.128, trail: 0.50, nq: 8, ns: 12,
         look: { c0: [1, .45, .1], c1: [1, .62, .3], c2: [1, .93, .85], cs: [1, 1, 1], sAmt: 0, a0: .75, a1: .3, rays: 8, frill: 6 } },
-      { kind: "pair", u: .42, ang: -1.2, len: .32, zs: .3, amp: .05, trail: .35, nq: 6, ns: 12,
+      { kind: "pair", u: .42, ang: -1.2, len: 0.43, zs: .3, amp: 0.080, trail: 0.55, nq: 6, ns: 12,
         look: { c0: [1, .45, .1], c1: [1, .65, .35], c2: [1, .93, .85], cs: [1, 1, 1], sAmt: 0, a0: .75, a1: .3, rays: 6, frill: 6 } },
-      { kind: "pair", mid: 1, flap: 1, u: .27, ang: -.55, len: .26, zs: .7, amp: .04, trail: .2, nq: 8, ns: 10,
+      { kind: "pair", mid: 1, flap: 1, u: .27, ang: -.55, len: 0.35, zs: .7, amp: 0.064, trail: 0.40, nq: 8, ns: 10,
         look: { c0: [1, .5, .15], c1: [1, .7, .4], c2: [1, .95, .9], cs: [1, 1, 1], sAmt: 0, a0: .6, a1: .25, rays: 8, frill: 6 } },
     ] },
   oranda: { L: .95, a: .95, b: .5, tmin: .18, top: .26, bot: .3, wid: .2, hump: 0, eyeU: .15, eyeR: .04, wen: 1,
     col: { base: [1, .95, .96], tail: [1, .9, .92], back: [1, .98, .99], belly: [1, .92, .94], rim: [1, .7, .8], iri: .15, metal: .6, scale: 16 },
     fins: [
-      { kind: "tail", shape: "veil", twin: 1, h: .06, spread: 1.05, droop: -.3, len: 1.7, amp: .22, trail: .35, nq: 28, ns: 26,
+      { kind: "tail", shape: "veil", twin: 1, h: .06, spread: 1.05, droop: -.3, len: 2.29, amp: 0.352, trail: 0.55, nq: 28, ns: 26,
         look: { c0: [1, .9, .92], c1: [1, .82, .88], c2: [1, .98, .99], cs: [1, .55, .7], sAmt: .3, a0: .6, a1: .18, rays: 26, frill: 16 } },
-      { kind: "line", side: "top", u: [.3, .64], ang: [1.35, .45], len: [.6, .35], amp: .1, trail: .3, nq: 14, ns: 18,
+      { kind: "line", side: "top", u: [.3, .64], ang: [1.35, .45], len: [0.81, 0.47], amp: 0.160, trail: 0.50, nq: 14, ns: 18,
         look: { c0: [1, .85, .88], c1: [1, .72, .82], c2: [1, .97, .98], cs: [1, .5, .65], sAmt: .35, a0: .75, a1: .3, rays: 12, frill: 10 } },
-      { kind: "line", side: "bot", pair: 1, u: [.62, .82], ang: [-1, -.5], len: [.55, .4], amp: .1, trail: .3, nq: 8, ns: 14,
+      { kind: "line", side: "bot", pair: 1, u: [.62, .82], ang: [-1, -.5], len: [0.74, 0.54], amp: 0.160, trail: 0.50, nq: 8, ns: 14,
         look: { c0: [1, .85, .88], c1: [1, .74, .84], c2: [1, .97, .98], cs: [1, 1, 1], sAmt: 0, a0: .7, a1: .25, rays: 8, frill: 8 } },
-      { kind: "pair", u: .45, ang: -1.1, len: .5, zs: .35, amp: .08, trail: .35, nq: 6, ns: 14,
+      { kind: "pair", u: .45, ang: -1.1, len: 0.68, zs: .35, amp: 0.128, trail: 0.55, nq: 6, ns: 14,
         look: { c0: [1, .85, .88], c1: [1, .75, .85], c2: [1, .97, .98], cs: [1, 1, 1], sAmt: 0, a0: .7, a1: .25, rays: 6, frill: 8 } },
-      { kind: "pair", mid: 1, flap: 1, u: .3, ang: -.55, len: .45, zs: .9, amp: .06, trail: .3, nq: 10, ns: 14,
+      { kind: "pair", mid: 1, flap: 1, u: .3, ang: -.55, len: 0.61, zs: .9, amp: 0.096, trail: 0.50, nq: 10, ns: 14,
         look: { c0: [1, .86, .9], c1: [1, .78, .86], c2: [1, .97, .98], cs: [1, 1, 1], sAmt: 0, a0: .65, a1: .2, rays: 10, frill: 8 } },
     ] },
 };
@@ -399,11 +399,11 @@ function rootOf(f, sp, q, side) {
 function updateFin(f, fin) {
   const { sp, side, NQ, NS } = fin, pos = fin.geo.attributes.position.array;
   const drag = clamp(f.yawRate * .45, -.8, .8), sag = .18 * (1 - .7 * Math.min(1, f.speed)), dt = f.dt || .016;
-  const wk = f.sp.wk || 5.65, wa = sp.kind === "tail" ? .2 * (.3 + .7 * f.beat) : .07;
+  const wk = f.sp.wk || 5.65, wa = sp.kind === "tail" ? .32 * (.35 + .65 * f.beat) : .13;
   const K = fin.K || (fin.K = new Float32Array(NS));
   const P14 = fin.P14 || (fin.P14 = Float32Array.from({ length: NS }, (_, j) => Math.pow(j / (NS - 1), 1.4)));
   const P13 = fin.P13 || (fin.P13 = Float32Array.from({ length: NS }, (_, j) => Math.pow(j / (NS - 1), 1.3)));
-  for (let j = 0; j < NS; j++) K[j] = fin.init ? 1 - Math.pow(1 - lerp(1, .015, Math.pow(j / (NS - 1), .5)), dt * 60) : 1;
+  for (let j = 0; j < NS; j++) K[j] = fin.init ? 1 - Math.pow(1 - lerp(.9, .006, Math.pow(j / (NS - 1), .4)), dt * 60) : 1;
   for (let i = 0; i < NQ; i++) {
     const q = i / (NQ - 1), [rx, ry, rz, ang, len, zs] = rootOf(f, sp, q, side);
     let x = rx, y = ry; const ds = len / (NS - 1);
@@ -414,13 +414,14 @@ function updateFin(f, fin) {
     for (let j = 0; j < NS; j++) {
       const s = j / (NS - 1);
       if (j > 0) {
-        const a = lerp(ang, 0, Math.min(1, (sp.trail + .6) * P14[j])) + Math.sin(f.ph2 - s * 2 + q * 3) * .22 * s;
+        const a = lerp(ang, 0, Math.min(1, (sp.trail + .6) * P14[j])) + Math.sin(f.ph2 - s * 2 + q * 3) * .35 * s + Math.sin(f.ph2 * .43 - s * 3.1 + q * 5) * .18 * s * s;
         x -= Math.cos(a) * ds; y += Math.sin(a) * ds;
       }
       const sl = s * len, k = (i * NS + j) * 3;
-      const tx = x, ty = y + Math.sin(f.ph2 * .7 - s * 2.2 - q * 2) * .06 * s - sag * s * s * len;
+      const tx = x, ty = y + Math.sin(f.ph2 * .7 - s * 2.2 - q * 2) * .12 * s + Math.sin(f.ph2 * 1.7 - s * 5 + q * 7) * .05 * s * s * len - sag * s * s * len;
       const tz = rz + zs * sl + Math.sin(f.ph2 - s * 2.2 - q * 2) * sp.amp * 2.6 * P14[j]
-        + Math.sin(wph - s * 3.5) * wa * P13[j] + drag * sl * s;
+        + Math.sin(wph - s * 3.5) * wa * P13[j] + drag * sl * s
+        + (Math.sin(f.ph2 * .55 - s * 4 + q * 6.3) * .6 + Math.sin(f.ph2 * 1.3 - s * 7 - q * 4) * .3) * sp.amp * 1.8 * s * s * len; // fabric ripple: two crossing waves billow the sheet
       const kk = K[j];
       pos[k] += (tx - pos[k]) * kk; pos[k + 1] += (ty - pos[k + 1]) * kk; pos[k + 2] += (tz - pos[k + 2]) * kk;
     }
