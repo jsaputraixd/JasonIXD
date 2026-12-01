@@ -26,7 +26,11 @@ const nextConfig = {
     return config;
   },
   async rewrites() {
-    return [{ source: "/favicon.ico", destination: "/favicon.svg" }];
+    return [
+      { source: "/favicon.ico", destination: "/favicon.svg" },
+      /** Link tree (static page in public/links). Also what the NFC tap card points at. */
+      { source: "/links", destination: "/links/index.html" },
+    ];
   },
 };
 
