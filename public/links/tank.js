@@ -639,6 +639,67 @@ function build() {
 // steps quality down (fish supersampling, then pixel size) if a frame's work stays over ~12 ms.
 // afterimage: a few stepped snapshots of the fish light (half-res), summed back in fading behind the fish
 const GHOSTS = 7, GAP = .1; let ghosts = [], gsum = null, gi = 0, gt = 0;
+// ===== intro: "big bang hatch" =====
+// a blinking pixel swells into a glowing egg, cracks in a flash, the three fish shoot out of it and the
+// sky blooms outward behind them. Full length on the first visit, a quick cut after that; tap/key skips;
+// reduced motion skips it entirely.
+const seen = (() => { try { return localStorage.getItem("hatched"); } catch { return 1; } })();
+const IN = reduce || location.search.includes("nointro") ? 0 : seen ? 2.2 : 1; // playback speed: 0 = off, repeat visits play 2.2x faster
+let it = IN ? 0 : 99, launched = !IN; // intro clock (s, full-length units)
+const CRACK = 1.5, END = 3.3;
+if (IN) { document.documentElement.classList.add("intro"); try { localStorage.setItem("hatched", 1); } catch {} }
+const skip = () => { if (it < END) it = Math.max(it, CRACK - .01); }; // jump to the crack, never past the launch
+addEventListener("pointerdown", skip, { capture: true }); addEventListener("keydown", skip);
+function launch() {
+  launched = true;
+  fish.forEach((f, n) => {
+    const a = n * 2.094 + rnd(-.3, .3) + .5, c = Math.cos(a), s = Math.sin(a);
+    f.x = c * .3; f.y = s * .3; f.z = rnd(-.3, .3); f.vx = c * f.max * 2.2; f.vy = s * f.max * 1.6; f.vz = 0;
+    f.yaw = Math.atan2(-f.vz, f.vx); f.speed = 1.3; f.flare = 1;
+    for (const fin of f.fins) fin.init = 0; // fins re-seed straight, then stream out behind the burst
+  });
+}
+// how much of the scene is visible at intro time t: 0 before the crack, then a disc growing from the centre
+function introMask(t) {
+  if (t >= END) return;
+  const cx = W / 2, cy = H / 2, D = Math.hypot(cx, cy) + 12;
+  const R = t < CRACK ? -1 : D * ss(0, 1, (t - CRACK) / 1.5) ** .8;
+  for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i += 4) {
+    const d = Math.hypot(x - cx, y - cy), k = R < 0 ? 0 : clamp((R - d) / 10, 0, 1);
+    if (k < 1) { buf[i] *= k; buf[i + 1] *= k; buf[i + 2] *= k; }
+  }
+}
+// crisp pixel layer on top of everything: cursor, egg, flash, shock ring
+function introTop(t) {
+  if (t >= END) return;
+  const cx = W / 2 | 0, cy = H / 2 | 0, u = Math.max(1, Math.round(3 / PX * 2));
+  if (t < .65) { // blinking cursor pixel
+    if ((t * 3.2 | 0) % 2 === 0) for (let y = 0; y < u; y++) for (let x = 0; x < u; x++) setPx(cx + x, cy + y, 255, 236, 200);
+    return;
+  }
+  if (t < CRACK) { // egg swells and pulses faster as it nears the crack; hairline cracks spread over its shell
+    const k = (t - .65) / (CRACK - .65), r = 4 + 14 * k ** 1.5 + Math.sin(t * (10 + 40 * k)) * k * 1.5, rx = r * .82;
+    for (let y = -r - 14 | 0; y <= r + 14; y++) for (let x = -r - 14 | 0; x <= r + 14; x++) {
+      const d = Math.hypot(x / rx, y / r);
+      if (d < 1) { const l = 1 - d * .35; setPx(cx + x, cy + y, 255 * l, (225 + 20 * k) * l, (170 + 70 * k) * l); }
+      else { const g = Math.max(0, 1 - (d - 1) * 3.2) * (.35 + .5 * k), b = BAYER[((y & 3) * 4 + (x & 3))] / 32 + .5; if (g * b > .3) addPx(cx + x, cy + y, 255 * g, 150 * g, 70 * g); }
+    }
+    if (k > .55) for (let c = 0; c < 3; c++) { // cracks
+      let x = 0, y = -r * .2, a = c * 2.1 + .4; const n = (k - .55) / .45 * r * 1.1;
+      for (let s = 0; s < n; s++) { a += Math.sin(s * 1.7 + c * 5) * .9; x += Math.cos(a); y += Math.sin(a); if (Math.hypot(x / rx, y / r) < .97) setPx(cx + Math.round(x), cy + Math.round(y), 90, 40, 20); }
+    }
+    return;
+  }
+  const e = t - CRACK, fl = Math.max(0, 1 - e / .35) ** 2; // white flash, then a dithered shock ring
+  if (fl > 0) for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i += 4) {
+    const v = fl * (230 - Math.hypot(x - cx, y - cy) * .6); if (v > 0) { buf[i] += v; buf[i + 1] += v * .95; buf[i + 2] += v * .85; }
+  }
+  const rr = e * Math.max(W, H) * .9, th = 3 + e * 6, fade = Math.max(0, 1 - e / 1.3);
+  if (fade > 0) for (let a = 0; a < 6.283; a += 1 / Math.max(rr, 8)) for (let w = 0; w < th; w++) {
+    const x = cx + Math.cos(a) * (rr - w) | 0, y = cy + Math.sin(a) * (rr - w) * .9 | 0, g = fade * (1 - w / th);
+    if (g > BAYER[(y & 3) * 4 + (x & 3)] / 40 + .4) addPx(x, y, 255 * g, 200 * g, 120 * g);
+  }
+}
 let last = 0, lastDraw = 0, raf = 0, clock = 0, work = 8, workN = 0, shown = false;
 function frame(ms) {
   raf = requestAnimationFrame(frame);
@@ -648,16 +709,18 @@ function frame(ms) {
   clock += rdt * (reduce ? .25 : 1); // sky clock: slower under reduced motion, pauses with the tab
   const w0 = performance.now();
   TIME.value = ms / 1000;
-  for (const f of fish) { update(f, dt); pose(f); }
+  if (it < END) { it += rdt * IN; if (!launched && it >= CRACK) launch(); if (it >= END) document.documentElement.classList.remove("intro"); }
+  const fk = it < CRACK ? 0 : Math.min(1, (it - CRACK) / .25); // fish light ramps in at the crack
+  if (launched) for (const f of fish) { update(f, dt); pose(f); }
   renderer.render(scene, camera);
   fctx.clearRect(0, 0, W, H); fctx.imageSmoothingQuality = "high"; fctx.drawImage(glc, 0, 0, W, H);
   const fd = fctx.getImageData(0, 0, W, H).data;
-  renderSky(clock); buf.set(sky); drawStars(clock); drawFlares(clock); drawComet(rdt); drawShooters(rdt); api.onPixels?.(addPx, clock, W, H, mulPx);
+  renderSky(clock); buf.set(sky); drawStars(clock); drawFlares(clock); drawComet(rdt); drawShooters(rdt); api.onPixels?.(addPx, clock, W, H, mulPx); introMask(it);
   // glow at half resolution (premultiplied 2x2 average): 4x cheaper, and a halo is smooth anyway
   for (let y = 0, j = 0; y < GH; y++) for (let x = 0; x < GW; x++, j += 3) {
     let r = 0, g = 0, b = 0;
     for (let dy = 0; dy < 2; dy++) for (let dx = 0; dx < 2; dx++) {
-      const i = (Math.min(2 * y + dy, H - 1) * W + Math.min(2 * x + dx, W - 1)) * 4, a = fd[i + 3] / 1020;
+      const i = (Math.min(2 * y + dy, H - 1) * W + Math.min(2 * x + dx, W - 1)) * 4, a = fd[i + 3] / 1020 * fk;
       r += fd[i] * a; g += fd[i + 1] * a; b += fd[i + 2] * a;
     }
     bl[j] = sb[j] = r; bl[j + 1] = sb[j + 1] = g; bl[j + 2] = sb[j + 2] = b;
@@ -675,7 +738,7 @@ function frame(ms) {
   for (let y = 0, i = 0; y < H; y++) for (let x = 0, jr = (y >> 1) * GW * 3; x < W; x++, i += 4) {
     const j = jr + (x >> 1) * 3;
     // sharp form only faintly; mostly the blurred core + halo, added like light so the fish reads as a glow
-    const a = fd[i + 3] / 255 * .35;
+    const a = fd[i + 3] / 255 * .35 * fk;
     const r = buf[i] * (1 - a) + fd[i] * a + sb[j] * .6 + bl[j] * 1.7 + gsum[j];
     const g = buf[i + 1] * (1 - a) + fd[i + 1] * a + sb[j + 1] * .6 + bl[j + 1] * 1.7 + gsum[j + 1];
     const b = buf[i + 2] * (1 - a) + fd[i + 2] * a + sb[j + 2] * .6 + bl[j + 2] * 1.7 + gsum[j + 2];
@@ -686,10 +749,10 @@ function frame(ms) {
     const p = PAL[LUT[(clamp(r + o, 0, 255) >> 3) << 10 | (clamp(g + o, 0, 255) >> 3) << 5 | (clamp(b + o, 0, 255) >> 3)]];
     buf[i] = p[0]; buf[i + 1] = p[1]; buf[i + 2] = p[2];
   }
-  api.onTop?.(addPx, clock, W, H, mulPx, setPx);
+  introTop(it); if (it > CRACK + 1.2) api.onTop?.(addPx, clock, W, H, mulPx, setPx); // labels wait for the fish to settle
   ctx.putImageData(img, 0, 0);
   api.onFrame?.(dt, clock);
-  if (!shown) { shown = true; Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 1200))]).then(() => document.documentElement.classList.add("ready")); }
+  if (!shown && it > CRACK + .9) { shown = true; Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 1200))]).then(() => document.documentElement.classList.add("ready")); }
   work = work * .95 + (performance.now() - w0) * .05;
   if (++workN > 120 && work > 12 && qual > 0) {
     qual--; workN = 0; work = 8;
@@ -700,7 +763,7 @@ function start() { if (!raf && !document.hidden) { last = 0; raf = requestAnimat
 document.addEventListener("visibilitychange", () => { if (document.hidden) { cancelAnimationFrame(raf); raf = 0; } else start(); });
 
 build();
-if (location.search.includes("debug")) window.__tank = { fish: () => fish, dims: () => [TW, TH], work: () => work, qual: () => qual, comet: () => comet, spawn: () => { cometT = 0; shootT = 0; } };
+if (location.search.includes("debug")) window.__tank = { fish: () => fish, dims: () => [TW, TH], work: () => work, qual: () => qual, comet: () => comet, spawn: () => { cometT = 0; shootT = 0; }, intro: v => { it = v; launched = v >= CRACK; if (launched) launch(); } };
 let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(build, 200); });
 start();
 
