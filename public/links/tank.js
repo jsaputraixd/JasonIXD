@@ -515,10 +515,13 @@ function update(f, dt) {
   if ((f.mt -= dt) < 0) { f.mode ^= 1; f.mt = f.mode ? rnd(2, 3) * .9 : rnd(1.5, 3); }
   f.beat = lerp(f.beat, f.mode ? 1 : .15, 1 - Math.pow(.02, dt));
   let dx = tx - f.x, dy = (ty - f.y) * (lured ? 1 : .6), dz = tz - f.z; // tall phone screens: climb/dive freely when called
-  const dl = Math.hypot(dx, dy, dz) || 1, want = f.max * (f.mode ? (lured ? 1.6 : 1.3) : .3) * (.45 + .55 * Math.min(1, dl / 2)), gain = f.mode ? 1.4 : .35;
+  const dl = Math.hypot(dx, dy, dz) || 1, want = f.max * (f.mode ? (lured ? 1.6 : 1.1) : .5) * (.45 + .55 * Math.min(1, dl / 2)), gain = f.mode ? 1.4 : .35;
   let ax = (dx / dl * want - f.vx) * gain, ay = (dy / dl * want - f.vy) * gain, az = (dz / dl * want - f.vz) * gain;
+  let sx = ax, sz = az; // what the seek wanted, before we stop it from braking: this still decides which way to turn
+  { const hx = Math.cos(f.yaw), hz2 = Math.sin(f.yaw), fw = ax * hx + az * hz2;
+    if (fw < 0) { ax -= fw * hx; az -= fw * hz2; } } // a target behind us never makes the fish brake: it keeps swimming forward and arcs round
   ay += Math.sin(f.bob += dt * .8) * .12 * (1 - f.beat); // buoyancy drift while gliding
-  const m = lured ? 1 : 2.2, k = 3;
+  const fx = ax, fz = az, m = lured ? 1 : 2.4, k = 4; // fx/fz: seek accel after the no-braking filter; walls, name block and neighbours add on top
   if (f.x > TW - m) ax -= (f.x - TW + m) * k; if (f.x < -TW + m) ax += (-TW + m - f.x) * k;
   if (f.y > TH - m) ay -= (f.y - TH + m) * k; if (f.y < -TH + m) ay += (-TH + m - f.y) * k;
   if (f.z > DEPTH - m) az -= (f.z - DEPTH + m) * k; if (f.z < -DEPTH + m) az += (-DEPTH + m - f.z) * k;
@@ -533,15 +536,16 @@ function update(f, dt) {
     const minD = (f.L + o.L) * 1.35, dp = Math.hypot(ox, oy) || .01; // screen-plane gap: one fish must never hide behind another, whatever its depth
     if (dp < minD) { const c = (minD - dp) / dp * .5; f.x += ox * c; f.y += oy * c; }
   }
+  sx += ax - fx; sz += az - fz; // those push the wanted heading too, so fish swing away from walls instead of stalling
   const al = Math.hypot(ax, ay, az), amax = 1.2;
   if (al > amax) { ax *= amax / al; ay *= amax / al; az *= amax / al; }
   f.vx += ax * dt; f.vy += ay * dt; f.vz += az * dt;
   let sp = Math.hypot(f.vx, f.vy, f.vz);
-  const lim = clamp(sp, .12, f.max * (lured ? 1.65 : 1.35));
+  const lim = clamp(sp, f.max * .45, f.max * (lured ? 1.65 : 1.35));
   f.vx *= lim / sp; f.vy *= lim / sp; f.vz *= lim / sp; sp = lim;
   // a fish goes where its head points: steering only sets a wanted heading, the head turns toward it
   // with limited, eased angular speed (wider, slower arcs when gliding), and velocity follows the head
-  let dyaw = Math.atan2(f.vz + az, f.vx + ax) - f.yaw; // heading wanted ~1 s ahead
+  let dyaw = Math.atan2(f.vz + sz, f.vx + sx) - f.yaw; // heading wanted ~1 s ahead
   dyaw = Math.atan2(Math.sin(dyaw), Math.cos(dyaw)); // shortest way round
   const maxT = .14 + .2 * f.beat + (lured ? .5 : 0); // rad/s: ~8°/s gliding, ~20°/s mid-burst, quicker when called
   f.yawRate = lerp(f.yawRate, clamp(dyaw * .6, -maxT, maxT), 1 - Math.pow(.5, dt));
@@ -557,7 +561,7 @@ function update(f, dt) {
   // can't turn sharply, so brake (pectorals flared) when the path ahead runs into a wall
   const la = lured ? 1 : 2.5, lx = f.x + f.vx * la, ly = f.y + f.vy * la, lz = f.z + f.vz * la;
   if (!lured && (Math.abs(lx) > TW - .3 || Math.abs(ly) > TH - .3 || Math.abs(lz) > DEPTH)) {
-    const b = Math.pow(.3, dt); f.vx *= b; f.vy *= b; f.vz *= b; f.flare = 1;
+    const b = Math.pow(.55, dt); if (sp * b > f.max * .35) { f.vx *= b; f.vy *= b; f.vz *= b; } f.flare = 1;
   }
   f.x += f.vx * dt; f.y += f.vy * dt; f.z += f.vz * dt;
   f.roll = lerp(f.roll, clamp(f.yawRate * .3, -.5, .5), .06); // bank into turns
