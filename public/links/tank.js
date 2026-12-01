@@ -562,11 +562,12 @@ function update(f, dt) {
   const pMax = (lured ? .4 : .12) * dt; f.pitch += clamp((Math.atan2(f.vy, hz) - f.pitch) * .5 * dt, -pMax, pMax);
   // can't turn sharply, so brake (pectorals flared) when the path ahead runs into a wall
   const la = lured ? 1 : 2.5, lx = f.x + f.vx * la, ly = f.y + f.vy * la, lz = f.z + f.vz * la;
-  if (!lured && (Math.abs(lx) > (TW - .3) * (CAMD + lz) / CAMD || Math.abs(ly) > (TH - .3) * (CAMD + lz) / CAMD || Math.abs(lz) > DEPTH)) {
+  if (!lured && !f.entering && (Math.abs(lx) > (TW - .3) * (CAMD + lz) / CAMD || Math.abs(ly) > (TH - .3) * (CAMD + lz) / CAMD || Math.abs(lz) > DEPTH)) {
     const b = Math.pow(.55, dt); if (sp * b > f.max * .35) { f.vx *= b; f.vy *= b; f.vz *= b; } f.flare = 1;
   }
   f.x += f.vx * dt; f.y += f.vy * dt; f.z += f.vz * dt;
   { const q = CAMD / (CAMD + f.z), bx = (TW - .5) / q, by = (TH - .6) / q; // hard stop: the whole fish stays in view
+    if (f.entering) { if (Math.abs(f.x) < bx * .85) f.entering = 0; } else
     if (Math.abs(f.x) > bx) { f.x = Math.sign(f.x) * bx; f.vx *= .5; } if (Math.abs(f.y) > by) { f.y = Math.sign(f.y) * by; f.vy *= .5; } }
   f.roll = lerp(f.roll, clamp(f.yawRate * .3, -.5, .5), .06); // bank into turns
   f.ph += dt * (1 + 6 * f.beat); f.ph2 += dt * (.7 + sp * .5); f.dt = dt; f.speed = sp / f.max;
@@ -646,18 +647,19 @@ const GHOSTS = 7, GAP = .1; let ghosts = [], gsum = null, gi = 0, gt = 0;
 const seen = (() => { try { return localStorage.getItem("hatched"); } catch { return 1; } })();
 const IN = reduce || location.search.includes("nointro") ? 0 : seen ? 2.2 : 1; // playback speed: 0 = off, repeat visits play 2.2x faster
 let it = IN ? 0 : 99, launched = !IN; // intro clock (s, full-length units)
-const CRACK = 3.4, END = 5.2;
+const CRACK = 3.4, SWIM = CRACK + 1.9, END = SWIM + 2.4; // egg cracks -> sky settles -> fish swim in
 const JOLTS = [.3, .5, .66, .78, .87, .93, .97]; // egg phase moments where it wiggles and the crack grows a step
 if (IN) { document.documentElement.classList.add("intro"); try { localStorage.setItem("hatched", 1); } catch {} }
 const skip = () => { if (it < END) it = Math.max(it, CRACK - .01); }; // jump to the crack, never past the launch
 addEventListener("pointerdown", skip, { capture: true }); addEventListener("keydown", skip);
-function launch() {
+function launch() { // fish enter from offscreen, alternating sides, heading inward
   launched = true;
   fish.forEach((f, n) => {
-    const a = n * 2.094 + rnd(-.3, .3) + .5, c = Math.cos(a), s = Math.sin(a);
-    f.x = c * .3; f.y = s * .3; f.z = rnd(-.3, .3); f.vx = c * f.max * 2.2; f.vy = s * f.max * 1.6; f.vz = 0;
-    f.yaw = Math.atan2(-f.vz, f.vx); f.speed = 1.3; f.flare = 1;
-    for (const fin of f.fins) fin.init = 0; // fins re-seed straight, then stream out behind the burst
+    const side = n % 2 ? 1 : -1, q = CAMD / (CAMD + 0);
+    f.x = side * (TW / q + 1.1 + n * .35); f.y = [TH * .35, -TH * .05, TH * .1][n]; f.z = 0;
+    f.vx = -side * f.max * 1.3; f.vy = 0; f.vz = 0; f.yaw = side > 0 ? Math.PI : 0; f.speed = 1;
+    f.tx = -side * TW * .25; f.ty = f.y; f.tz = 0; f.tt = 4; f.entering = 1;
+    for (const fin of f.fins) fin.init = 0;
   });
 }
 // how much of the scene is visible at intro time t: 0 before the crack, then a disc growing from the centre
@@ -694,16 +696,36 @@ function introTop(t) {
     }
     return;
   }
-  const e = t - CRACK, fl = Math.max(0, 1 - e / .35) ** 2; // white flash, then a dithered shock ring
+  const e = t - CRACK, fl = Math.max(0, 1 - e / .6) ** 1.6; // long white-out flash, hot core lingers
   if (fl > 0) for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i += 4) {
-    const v = fl * (230 - Math.hypot(x - cx, y - cy) * .6); if (v > 0) { buf[i] += v; buf[i + 1] += v * .95; buf[i + 2] += v * .85; }
+    const d = Math.hypot(x - cx, y - cy), v = fl * (330 - d * .45) + Math.max(0, 1 - e / 1.2) * Math.max(0, 260 - d * 4);
+    if (v > 0) { buf[i] += v; buf[i + 1] += v * .9; buf[i + 2] += v * .75; }
   }
-  const rr = e * Math.max(W, H) * .9, th = 3 + e * 6, fade = Math.max(0, 1 - e / 1.3);
-  if (fade > 0) for (let a = 0; a < 6.283; a += 1 / Math.max(rr, 8)) for (let w = 0; w < th; w++) {
-    const x = cx + Math.cos(a) * (rr - w) | 0, y = cy + Math.sin(a) * (rr - w) * .9 | 0, g = fade * (1 - w / th);
-    if (g > BAYER[(y & 3) * 4 + (x & 3)] / 40 + .4) addPx(x, y, 255 * g, 200 * g, 120 * g);
+  // three shock rings, staggered, warm -> cyan -> magenta, thick dithered bands
+  [[0, 1, [255, 200, 120]], [.12, .75, [120, 230, 255]], [.28, .55, [255, 110, 200]]].forEach(([d0, sp, c]) => {
+    const q = e - d0; if (q <= 0) return;
+    const rr = q * Math.max(W, H) * 1.1 * sp, th = 4 + q * 14, fade = Math.max(0, 1 - q / 1.6);
+    if (fade > 0) for (let a = 0; a < 6.283; a += .7 / Math.max(rr, 8)) for (let w = 0; w < th; w++) {
+      const x = cx + Math.cos(a) * (rr - w) | 0, y = cy + Math.sin(a) * (rr - w) * .9 | 0, g = fade * (1 - w / th) ** .7;
+      if (g > BAYER[(y & 3) * 4 + (x & 3)] / 40 + .35) addPx(x, y, c[0] * g, c[1] * g, c[2] * g);
+    }
+  });
+  // shell shards + sparks fly out with streaks, slowing and fading
+  if (!sparks) sparks = Array.from({ length: 90 }, (_, n) => ({ a: rnd(0, 6.283), v: rnd(.25, 1) * (n < 14 ? .5 : 1.2), big: n < 14, c: [[255, 240, 200], [255, 170, 80], [140, 230, 255], [255, 120, 210]][n % 4] }));
+  const D = Math.max(W, H);
+  for (const p of sparks) {
+    const life = Math.max(0, 1 - e / (p.big ? 1.6 : 1.1)); if (!life) continue;
+    const dist = D * .7 * p.v * (1 - Math.exp(-e * 2.6)), sx = Math.cos(p.a), sy = Math.sin(p.a);
+    const L = p.big ? 2 : 3 + 10 * life * p.v;
+    for (let k = 0; k < L; k++) { const x = cx + sx * (dist - k) | 0, y = cy + sy * (dist - k) | 0, g = life * (1 - k / L);
+      if (p.big) { for (let o = 0; o < 4; o++) setPx(x + (o & 1), y + (o >> 1), 255 * g, 225 * g, 170 * g); } else addPx(x, y, p.c[0] * g, p.c[1] * g, p.c[2] * g); }
   }
+  // screen shake (whole canvas), strongest at the crack, gone in ~0.7s
+  const k = Math.max(0, 1 - e / .7) ** 2 * 10;
+  const z = 1 + .14 * (1 - ss(0, 1, e / 1.9)); // blast pushes the sky toward you, then it settles back into place
+  cv.style.transform = z > 1.0005 || k > .1 ? `translate(${(Math.sin(e * 90) * k).toFixed(1)}px, ${(Math.cos(e * 77) * k).toFixed(1)}px) scale(${(z + k * .004).toFixed(4)})` : "";
 }
+let sparks = null;
 let last = 0, lastDraw = 0, raf = 0, clock = 0, work = 8, workN = 0, shown = false;
 function frame(ms) {
   raf = requestAnimationFrame(frame);
@@ -713,8 +735,8 @@ function frame(ms) {
   clock += rdt * (reduce ? .25 : 1); // sky clock: slower under reduced motion, pauses with the tab
   const w0 = performance.now();
   TIME.value = ms / 1000;
-  if (it < END) { it += rdt * IN; if (!launched && it >= CRACK) launch(); if (it >= END) document.documentElement.classList.remove("intro"); }
-  const fk = it < CRACK ? 0 : Math.min(1, (it - CRACK) / .25); // fish light ramps in at the crack
+  if (it < END) { it += rdt * IN; if (!launched && it >= SWIM) launch(); if (it >= END) document.documentElement.classList.remove("intro"); }
+  const fk = launched ? 1 : 0; // fish light ramps in at the crack
   if (launched) for (const f of fish) { update(f, dt); pose(f); }
   renderer.render(scene, camera);
   fctx.clearRect(0, 0, W, H); fctx.imageSmoothingQuality = "high"; fctx.drawImage(glc, 0, 0, W, H);
@@ -753,10 +775,10 @@ function frame(ms) {
     const p = PAL[LUT[(clamp(r + o, 0, 255) >> 3) << 10 | (clamp(g + o, 0, 255) >> 3) << 5 | (clamp(b + o, 0, 255) >> 3)]];
     buf[i] = p[0]; buf[i + 1] = p[1]; buf[i + 2] = p[2];
   }
-  introTop(it); if (it > CRACK + 1.2) api.onTop?.(addPx, clock, W, H, mulPx, setPx); // labels wait for the fish to settle
+  introTop(it); if (it > SWIM + 2) api.onTop?.(addPx, clock, W, H, mulPx, setPx); // labels wait for the fish to settle
   ctx.putImageData(img, 0, 0);
   api.onFrame?.(dt, clock);
-  if (!shown && it > CRACK + .9) { shown = true; Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 1200))]).then(() => document.documentElement.classList.add("ready")); }
+  if (!shown && it > CRACK + 1.5) { shown = true; Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 1200))]).then(() => document.documentElement.classList.add("ready")); }
   work = work * .95 + (performance.now() - w0) * .05;
   if (++workN > 120 && work > 12 && qual > 0) {
     qual--; workN = 0; work = 8;
@@ -767,7 +789,7 @@ function start() { if (!raf && !document.hidden) { last = 0; raf = requestAnimat
 document.addEventListener("visibilitychange", () => { if (document.hidden) { cancelAnimationFrame(raf); raf = 0; } else start(); });
 
 build();
-if (location.search.includes("debug")) window.__tank = { fish: () => fish, dims: () => [TW, TH], work: () => work, qual: () => qual, comet: () => comet, spawn: () => { cometT = 0; shootT = 0; }, intro: v => { it = v; launched = v >= CRACK; if (launched) launch(); } };
+if (location.search.includes("debug")) window.__tank = { fish: () => fish, dims: () => [TW, TH], work: () => work, qual: () => qual, comet: () => comet, spawn: () => { cometT = 0; shootT = 0; }, intro: v => { it = v; launched = v >= SWIM; if (launched) launch(); } };
 let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(build, 200); });
 start();
 
