@@ -27,7 +27,7 @@ for (let i = 0; i < 32768; i++) {
   PAL.forEach((p, k) => { const d = 3 * (r - p[0]) ** 2 + 4 * (g - p[1]) ** 2 + 2 * (b - p[2]) ** 2; if (d < bd) { bd = d; best = k; } });
   LUT[i] = best;
 }
-const BAYER = [0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5].map(v => (v / 16 - .5) * 28);
+const BAYER = [0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5].map(v => (v / 16 - .5) * 20);
 
 // ===== state =====
 const cv = document.getElementById("tank"), ctx = cv.getContext("2d");
@@ -522,8 +522,9 @@ function update(f, dt) {
     if (fw < 0) { ax -= fw * hx; az -= fw * hz2; } } // a target behind us never makes the fish brake: it keeps swimming forward and arcs round
   ay += Math.sin(f.bob += dt * .8) * .12 * (1 - f.beat); // buoyancy drift while gliding
   const fx = ax, fz = az, m = lured ? 1 : 2.4, k = 4; // fx/fz: seek accel after the no-braking filter; walls, name block and neighbours add on top
-  if (f.x > TW - m) ax -= (f.x - TW + m) * k; if (f.x < -TW + m) ax += (-TW + m - f.x) * k;
-  if (f.y > TH - m) ay -= (f.y - TH + m) * k; if (f.y < -TH + m) ay += (-TH + m - f.y) * k;
+  const ps = CAMD / (CAMD + f.z), BX = TW / ps, BY = TH / ps; // tank edge at this fish's depth, so it never drifts off screen
+  if (f.x > BX - m) ax -= (f.x - BX + m) * k; if (f.x < -BX + m) ax += (-BX + m - f.x) * k;
+  if (f.y > BY - m) ay -= (f.y - BY + m) * k; if (f.y < -BY + m) ay += (-BY + m - f.y) * k;
   if (f.z > DEPTH - m) az -= (f.z - DEPTH + m) * k; if (f.z < -DEPTH + m) az += (-DEPTH + m - f.z) * k;
   if (!f.hold && inKeep(f.x, f.y, 1.4)) { // steer clear of the name block: up and out, harder the deeper in
     const pr = keep.r + 1.4 - f.x, pt = keep.t + 1.4 - f.y;
@@ -560,10 +561,12 @@ function update(f, dt) {
   const pMax = (lured ? .4 : .12) * dt; f.pitch += clamp((Math.atan2(f.vy, hz) - f.pitch) * .5 * dt, -pMax, pMax);
   // can't turn sharply, so brake (pectorals flared) when the path ahead runs into a wall
   const la = lured ? 1 : 2.5, lx = f.x + f.vx * la, ly = f.y + f.vy * la, lz = f.z + f.vz * la;
-  if (!lured && (Math.abs(lx) > TW - .3 || Math.abs(ly) > TH - .3 || Math.abs(lz) > DEPTH)) {
+  if (!lured && (Math.abs(lx) > (TW - .3) * (CAMD + lz) / CAMD || Math.abs(ly) > (TH - .3) * (CAMD + lz) / CAMD || Math.abs(lz) > DEPTH)) {
     const b = Math.pow(.55, dt); if (sp * b > f.max * .35) { f.vx *= b; f.vy *= b; f.vz *= b; } f.flare = 1;
   }
   f.x += f.vx * dt; f.y += f.vy * dt; f.z += f.vz * dt;
+  { const q = CAMD / (CAMD + f.z), bx = (TW - .5) / q, by = (TH - .6) / q; // hard stop: the whole fish stays in view
+    if (Math.abs(f.x) > bx) { f.x = Math.sign(f.x) * bx; f.vx *= .5; } if (Math.abs(f.y) > by) { f.y = Math.sign(f.y) * by; f.vy *= .5; } }
   f.roll = lerp(f.roll, clamp(f.yawRate * .3, -.5, .5), .06); // bank into turns
   f.ph += dt * (1 + 6 * f.beat); f.ph2 += dt * (.7 + sp * .5); f.dt = dt; f.speed = sp / f.max;
   f.idle = clamp(1 - f.speed, 0, 1); f.ph3 += dt * (3 + 2 * f.idle); f.gph += dt * (2.2 + 1.5 * f.beat);
@@ -624,7 +627,7 @@ function build() {
   // open water above the card (tall phones): roam there; otherwise use the whole tank
   const rv = document.querySelector("[data-reserve]"), top = rv ? -(rv.getBoundingClientRect().top / PX - H / 2) / UNIT : -TH;
   const kr = document.querySelector(".credits")?.getBoundingClientRect(); // name block, bottom-left
-  keep = kr ? { r: (kr.right / PX - W / 2) / UNIT + .6, t: -(kr.top / PX - H / 2) / UNIT + .4 } : null;
+  keep = kr ? { r: (kr.right / PX - W / 2) / UNIT + .6, t: -(kr.top / PX - H / 2) / UNIT + .4 + 56 / PX / UNIT } : null; // + room for the label hanging under the fish
   wy0 = TH - top > 3.5 ? top - 1 : -TH * .75;
   camera.aspect = W / H; camera.fov = 2 * Math.atan(H / 2 / UNIT / CAMD) * 180 / Math.PI; camera.updateProjectionMatrix();
   if (!fish.length) fish = Array.from({ length: 3 }, (_, i) => makeFish(i)); // one betta, one goldfish, one oranda
@@ -677,8 +680,8 @@ function frame(ms) {
     const b = buf[i + 2] * (1 - a) + fd[i + 2] * a + sb[j + 2] * .6 + bl[j + 2] * 1.7 + gsum[j + 2];
     // heavier, shimmering dither wherever fish light falls -> soft, ethereal forms
     const glow = (bl[j] + bl[j + 1] + bl[j + 2] + gsum[j] + gsum[j + 1] + gsum[j + 2]) / 765 + a * .4;
-    const amp = 1 + clamp(glow * 6, 0, 3);
-    const o = BAYER[(y & 3) * 4 + ((x + (amp > 2 ? sparkle : 0)) & 3)] * amp;
+    const amp = 1 + clamp(glow * 3, 0, 1.2);
+    const o = BAYER[(y & 3) * 4 + ((x + (amp > 1.8 ? sparkle : 0)) & 3)] * amp;
     const p = PAL[LUT[(clamp(r + o, 0, 255) >> 3) << 10 | (clamp(g + o, 0, 255) >> 3) << 5 | (clamp(b + o, 0, 255) >> 3)]];
     buf[i] = p[0]; buf[i + 1] = p[1]; buf[i + 2] = p[2];
   }
