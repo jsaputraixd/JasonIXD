@@ -646,7 +646,8 @@ const GHOSTS = 7, GAP = .1; let ghosts = [], gsum = null, gi = 0, gt = 0;
 const seen = (() => { try { return localStorage.getItem("hatched"); } catch { return 1; } })();
 const IN = reduce || location.search.includes("nointro") ? 0 : seen ? 2.2 : 1; // playback speed: 0 = off, repeat visits play 2.2x faster
 let it = IN ? 0 : 99, launched = !IN; // intro clock (s, full-length units)
-const CRACK = 1.5, END = 3.3;
+const CRACK = 3.4, END = 5.2;
+const JOLTS = [.3, .5, .66, .78, .87, .93, .97]; // egg phase moments where it wiggles and the crack grows a step
 if (IN) { document.documentElement.classList.add("intro"); try { localStorage.setItem("hatched", 1); } catch {} }
 const skip = () => { if (it < END) it = Math.max(it, CRACK - .01); }; // jump to the crack, never past the launch
 addEventListener("pointerdown", skip, { capture: true }); addEventListener("keydown", skip);
@@ -678,15 +679,18 @@ function introTop(t) {
     return;
   }
   if (t < CRACK) { // egg swells and pulses faster as it nears the crack; hairline cracks spread over its shell
-    const k = (t - .65) / (CRACK - .65), r = 4 + 14 * k ** 1.5 + Math.sin(t * (10 + 40 * k)) * k * 1.5, rx = r * .82;
-    for (let y = -r - 14 | 0; y <= r + 14; y++) for (let x = -r - 14 | 0; x <= r + 14; x++) {
-      const d = Math.hypot(x / rx, y / r);
-      if (d < 1) { const l = 1 - d * .35; setPx(cx + x, cy + y, 255 * l, (225 + 20 * k) * l, (170 + 70 * k) * l); }
-      else { const g = Math.max(0, 1 - (d - 1) * 3.2) * (.35 + .5 * k), b = BAYER[((y & 3) * 4 + (x & 3))] / 32 + .5; if (g * b > .3) addPx(cx + x, cy + y, 255 * g, 150 * g, 70 * g); }
+    const k = (t - .65) / (CRACK - .65); let jolt = 0, steps = 0;
+    for (const j of JOLTS) if (k >= j) { steps++; jolt = Math.max(jolt, Math.exp(-(k - j) * (CRACK - .65) * 7)); } // decaying shake after each jolt
+    const r = 5 + 13 * Math.min(1, k * 1.6) ** .7 + jolt * 1.2, rx = r * .82;
+    const sh = jolt * Math.sin(t * 38) * (.25 + .2 * steps / JOLTS.length), ox = Math.round(jolt * Math.sin(t * 31) * 2); // tilt (shear) + sideways hop
+    for (let y = -r - 14 | 0; y <= r + 14; y++) for (let xx = -r - 14 | 0; xx <= r + 14; xx++) {
+      const x = xx - y * sh, d = Math.hypot(x / rx, y / r);
+      if (d < 1) { const l = (1 - d * .35) * (1 + jolt * .15); setPx(cx + xx + ox, cy + y, 255 * l, (225 + 20 * k) * l, (170 + 70 * k) * l); }
+      else { const g = Math.max(0, 1 - (d - 1) * 3.2) * (.35 + .5 * k + jolt * .6), b = BAYER[((y & 3) * 4 + (x & 3))] / 32 + .5; if (g * b > .3) addPx(cx + xx + ox, cy + y, 255 * g, 150 * g, 70 * g); }
     }
-    if (k > .55) for (let c = 0; c < 3; c++) { // cracks
-      let x = 0, y = -r * .2, a = c * 2.1 + .4; const n = (k - .55) / .45 * r * 1.1;
-      for (let s = 0; s < n; s++) { a += Math.sin(s * 1.7 + c * 5) * .9; x += Math.cos(a); y += Math.sin(a); if (Math.hypot(x / rx, y / r) < .97) setPx(cx + Math.round(x), cy + Math.round(y), 90, 40, 20); }
+    for (let c = 0; c < Math.min(3, steps); c++) { // cracks: each jolt adds a crack or lengthens them
+      let x = 0, y = -r * .2, a = c * 2.1 + .4; const n = Math.max(0, steps - c) / JOLTS.length * r * 1.6;
+      for (let s = 0; s < n; s++) { a += Math.sin(s * 1.7 + c * 5) * .9; x += Math.cos(a); y += Math.sin(a); if (Math.hypot(x / rx, y / r) < .97) { const py = Math.round(y); setPx(cx + Math.round(x + py * sh) + ox, cy + py, 90, 40, 20); } }
     }
     return;
   }
