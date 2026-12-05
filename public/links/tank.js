@@ -611,9 +611,9 @@ function blur(src, dst, R, W, H) {
 }
 
 function build() {
-  // ~2 css px (1.5 on phones), snapped to whole device pixels so every tank pixel is the same size on screen
+  // ~1.5 css px (1.25 on phones), snapped to whole device pixels so every tank pixel is the same size on screen
   const dpr = devicePixelRatio || 1;
-  PX = Math.max(1, Math.round((innerWidth < 700 ? 1.5 : 2) * dpr)) / dpr + (qual === 0 ? .5 : 0); // fine enough to read through; lowest quality: back to the old, chunkier size
+  PX = Math.max(1, Math.round((innerWidth < 700 ? 1.25 : 1.5) * dpr)) / dpr + (qual === 0 ? .5 : 0); // fine enough to read through; lowest quality: back to the old, chunkier size
   W = Math.max(64, Math.ceil(innerWidth / PX)); H = Math.max(64, Math.ceil(innerHeight / PX));
   cv.width = fc.width = W; cv.height = fc.height = H;
   UNIT = Math.min(W, H) / 6.5;
@@ -882,10 +882,10 @@ function frame(ms) {
   for (let y = 0, i = 0; y < H; y++) for (let x = 0, jr = (y >> 1) * GW * 3; x < W; x++, i += 4) {
     const j = jr + (x >> 1) * 3;
     // sharp form only faintly; mostly the blurred core + halo, added like light so the fish reads as a glow
-    const a = fd[i + 3] / 255 * .35 * fk;
-    const r = buf[i] * (1 - a) + fd[i] * a + sb[j] * .6 + bl[j] * 1.7 + gsum[j];
-    const g = buf[i + 1] * (1 - a) + fd[i + 1] * a + sb[j + 1] * .6 + bl[j + 1] * 1.7 + gsum[j + 1];
-    const b = buf[i + 2] * (1 - a) + fd[i + 2] * a + sb[j + 2] * .6 + bl[j + 2] * 1.7 + gsum[j + 2];
+    const a = fd[i + 3] / 255 * .6 * fk; // more of the real rendered form, less wash, so fins and body read
+    const r = buf[i] * (1 - a) + fd[i] * a + sb[j] * .4 + bl[j] * 1.15 + gsum[j] * .7;
+    const g = buf[i + 1] * (1 - a) + fd[i + 1] * a + sb[j + 1] * .4 + bl[j + 1] * 1.15 + gsum[j + 1] * .7;
+    const b = buf[i + 2] * (1 - a) + fd[i + 2] * a + sb[j + 2] * .4 + bl[j + 2] * 1.15 + gsum[j + 2] * .7;
     // heavier, shimmering dither wherever fish light falls -> soft, ethereal forms
     const glow = (bl[j] + bl[j + 1] + bl[j + 2] + gsum[j] + gsum[j + 1] + gsum[j + 2]) / 765 + a * .4;
     const amp = 1 + clamp(glow * 3, 0, 1.2);
