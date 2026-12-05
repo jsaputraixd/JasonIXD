@@ -532,7 +532,7 @@ function update(f, dt) {
     if (pt <= pr) ay += Math.min(pt, 2.5) * 5; else ax += Math.min(pr, 2.5) * 5;
     if (f.x < keep.r && f.y < keep.t) f.y += Math.min(pt, 1) * 4 * dt; // already inside: slide out so it's never stuck underneath
   }
-  for (const o of fish) if (o !== f) {
+  for (const o of fish) if (o !== f && outFish(o)) { // fish still waiting offscreen don't push
     const ox = f.x - o.x, oy = f.y - o.y, oz = (f.z - o.z) * .08, d = Math.hypot(ox, oy, oz); // depth barely counts: fish never stack on screen
     if (d < 3.6 && d > 0) { const s = (3.6 - d) * 1.5 / d; ax += ox * s; ay += oy * s; az += oz * s; }
     const minD = (f.L + o.L) * 1.35, dp = Math.hypot(ox, oy) || .01; // screen-plane gap: one fish must never hide behind another, whatever its depth
@@ -543,7 +543,8 @@ function update(f, dt) {
   if (al > amax) { ax *= amax / al; ay *= amax / al; az *= amax / al; }
   f.vx += ax * dt; f.vy += ay * dt; f.vz += az * dt;
   let sp = Math.hypot(f.vx, f.vy, f.vz);
-  const lim = clamp(sp, f.max * .45, f.max * (lured ? 1.65 : 1.35));
+  f.burst = Math.max(0, (f.burst || 0) - dt); // hatch impulse: the betta shoots out of the shell, easing to a cruise
+  const lim = clamp(sp, f.max * .45, f.max * (lured ? 1.65 : 1.35) * (1 + 2.2 * ss(0, 1.4, f.burst)));
   f.vx *= lim / sp; f.vy *= lim / sp; f.vz *= lim / sp; sp = lim;
   // a fish goes where its head points: steering only sets a wanted heading, the head turns toward it
   // with limited, eased angular speed (wider, slower arcs when gliding), and velocity follows the head
@@ -640,89 +641,206 @@ function build() {
 // steps quality down (fish supersampling, then pixel size) if a frame's work stays over ~12 ms.
 // afterimage: a few stepped snapshots of the fish light (half-res), summed back in fading behind the fish
 const GHOSTS = 7, GAP = .1; let ghosts = [], gsum = null, gi = 0, gt = 0;
-// ===== intro: "big bang hatch" =====
-// a blinking pixel swells into a glowing egg, cracks in a flash, the three fish shoot out of it and the
-// sky blooms outward behind them. Full length on the first visit, a quick cut after that; tap/key skips;
-// reduced motion skips it entirely.
+// ===== intro: "candled egg" (the tap card, brought to life) =====
+// A blinking pixel swells into an egg lit from inside: the betta curled in the shell, glowing through it. It
+// stirs; each jolt rocks the egg and runs the crack a little further; a chip pops out and a shaft of light
+// escapes; the shell splits in two, the betta swims out, the sky blooms behind it and the others swim in.
+// Full length on the first visit, 2.2x after; tap/key skips to the hatch; reduced motion skips it all.
 const seen = (() => { try { return localStorage.getItem("hatched"); } catch { return 1; } })();
-const IN = reduce || location.search.includes("nointro") ? 0 : seen ? 2.2 : 1; // playback speed: 0 = off, repeat visits play 2.2x faster
-let it = IN ? 0 : 99, launched = !IN; // intro clock (s, full-length units)
-const CRACK = 3.4, SWIM = CRACK + 1.9, END = SWIM + 2.4; // egg cracks -> sky settles -> fish swim in
-const JOLTS = [.3, .5, .66, .78, .87, .93, .97]; // egg phase moments where it wiggles and the crack grows a step
+const IN = reduce || location.search.includes("nointro") ? 0 : seen ? 2.2 : 1; // playback speed: 0 = off
+let it = IN ? 0 : 99, launched = !IN, hatched = !IN; // intro clock (s, full-length units)
+const FORM = .55, GROWN = 1.7, CRACK = 4.6, SWIM = CRACK + 1.5, END = SWIM + 2.2;
+const JOLTS = [.2, .38, .53, .65, .76, .85, .93]; // fractions of GROWN..CRACK: rock the egg, run the crack further
+const BEAM = .93;                                  // the last jolt knocks a chip out; light pours through
 if (IN) { document.documentElement.classList.add("intro"); try { localStorage.setItem("hatched", 1); } catch {} }
-const skip = () => { if (it < END) it = Math.max(it, CRACK - .01); }; // jump to the crack, never past the launch
+const skip = () => { if (it < CRACK) it = CRACK - .01; };
 addEventListener("pointerdown", skip, { capture: true }); addEventListener("keydown", skip);
-function launch() { // fish enter from offscreen, alternating sides, heading inward
+const eOutCubic = t => 1 - (1 - clamp(t, 0, 1)) ** 3, eOutExpo = t => (t = clamp(t, 0, 1)) >= 1 ? 1 : 1 - 2 ** (-10 * t);
+const eOutBack = t => { t = clamp(t, 0, 1) - 1; return 1 + 2.4 * t ** 3 + 1.4 * t * t; };
+const eInOut = t => .5 - .5 * Math.cos(Math.PI * clamp(t, 0, 1));
+const outFish = f => !IN || f.out;
+function hatch() { // the betta leaves through the crack: from the egg's centre, bursting up and to the right
+  hatched = true; const f = fish[0]; f.out = 1;
+  f.x = 0; f.y = -.15; f.z = 0; f.yaw = 0; f.pitch = .35; f.vx = f.max * 3; f.vy = f.max * 1.4; f.vz = 0; f.burst = 1.4;
+  f.mode = 1; f.mt = 2.4; f.beat = 1; f.speed = 1; f.tx = TW * .5; f.ty = TH * .5; f.tz = 0; f.tt = 3.5;
+  for (const fin of f.fins) fin.init = 0;
+}
+function launch() { // the others enter from offscreen, alternating sides, heading inward
   launched = true;
   fish.forEach((f, n) => {
-    const side = n % 2 ? 1 : -1, q = CAMD / (CAMD + 0);
-    f.x = side * (TW / q + 1.1 + n * .35); f.y = [TH * .35, -TH * .05, TH * .1][n]; f.z = 0;
+    if (f.out) return; f.out = 1;
+    const side = n % 2 ? 1 : -1;
+    f.x = side * (TW + 1.1 + n * .35); f.y = [TH * .35, -TH * .05, TH * .1][n % 3]; f.z = 0;
     f.vx = -side * f.max * 1.3; f.vy = 0; f.vz = 0; f.yaw = side > 0 ? Math.PI : 0; f.speed = 1;
     f.tx = -side * TW * .25; f.ty = f.y; f.tz = 0; f.tt = 4; f.entering = 1;
     for (const fin of f.fins) fin.init = 0;
   });
 }
-// how much of the scene is visible at intro time t: 0 before the crack, then a disc growing from the centre
+// how much of the scene is visible at intro time t: none before the hatch, then a disc blooming from the egg
 function introMask(t) {
   if (t >= END) return;
   const cx = W / 2, cy = H / 2, D = Math.hypot(cx, cy) + 12;
-  const R = t < CRACK ? -1 : D * ss(0, 1, (t - CRACK) / 1.5) ** .8;
+  const R = t < CRACK ? -1 : D * eOutCubic((t - CRACK) / 1.7);
   for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i += 4) {
-    const d = Math.hypot(x - cx, y - cy), k = R < 0 ? 0 : clamp((R - d) / 10, 0, 1);
+    const d = Math.hypot(x - cx, y - cy), k = R < 0 ? 0 : clamp((R - d) / 14, 0, 1);
     if (k < 1) { buf[i] *= k; buf[i + 1] *= k; buf[i + 2] *= k; }
   }
 }
-// crisp pixel layer on top of everything: cursor, egg, flash, shock ring
+// --- the egg's light: one ramp (black -> crimson -> orange -> amber -> white-hot) and the site's palette ---
+const HEAT = [[0, 0, 0, 0], [.15, .22, .02, .07], [.35, .55, .06, .08], [.6, .9, .28, .07], [.85, 1, .58, .18], [1.1, 1, .83, .48], [1.45, 1, .97, .86]];
+const HEATL = new Float32Array(3 * 256); // v in 0..1.6 -> rgb 0..255
+for (let i = 0; i < 256; i++) {
+  const v = i / 255 * 1.6; let k = 1; while (k < HEAT.length - 1 && HEAT[k][0] < v) k++;
+  const [p0, ...c0] = HEAT[k - 1], [p1, ...c1] = HEAT[k], f = clamp((v - p0) / (p1 - p0), 0, 1);
+  for (let c = 0; c < 3; c++) HEATL[i * 3 + c] = lerp(c0[c], c1[c], f) * 255;
+}
+const hv = v => clamp(Math.round(v / 1.6 * 255), 0, 255) * 3;
+function putQ(x, y, r, g, b, amp) { // write one tank pixel, ordered-dithered into the palette like everything else
+  if (x < 0 || y < 0 || x >= W || y >= H) return;
+  const i = (y * W + x) * 4, o = BAYER[(y & 3) * 4 + (x & 3)] * amp;
+  const p = PAL[LUT[(clamp(r + o, 0, 255) >> 3) << 10 | (clamp(g + o, 0, 255) >> 3) << 5 | (clamp(b + o, 0, 255) >> 3)]];
+  buf[i] = p[0]; buf[i + 1] = p[1]; buf[i + 2] = p[2];
+}
+// betta outline (520 x 300 drawing space): the same silhouette as the card
+const BODY = [[480, 150], [466, 132], [440, 118], [400, 110], [350, 112], [305, 124], [270, 140], [270, 158], [305, 172], [355, 184], [410, 184], [450, 172], [472, 160]].map(([x, y]) => [x, 147 + (y - 147) * 1.25]);
+const FINS = [[[276, 142], [240, 112], [196, 84], [150, 70], [112, 76], [124, 94], [80, 104], [60, 132], [86, 142], [54, 168], [70, 196], [104, 200], [86, 228], [118, 246], [156, 232], [168, 254], [204, 236], [240, 196], [276, 158]],
+  [[390, 112], [370, 80], [336, 56], [292, 46], [262, 52], [284, 70], [300, 104], [330, 116]],
+  [[392, 184], [360, 214], [318, 236], [280, 244], [292, 222], [300, 196], [330, 180]],
+  [[412, 166], [402, 190], [388, 200], [384, 186], [396, 168]]];
+// the crack, hand-placed in egg units (x/a, y/b): a zigzag down from the crown, two branches; drawn in this order
+const CRACKS = [[[.08, -.95], [-.06, -.78], [.1, -.62]], [[.1, -.62], [-.04, -.46], [.12, -.3]], [[.1, -.62], [.3, -.55], [.42, -.66], [.58, -.6]],
+  [[-.04, -.46], [-.24, -.4], [-.36, -.5], [-.52, -.44]], [[.12, -.3], [.02, -.14], [.14, .02], [.05, .16]]].flatMap(l => l.slice(1).map((p, i) => [l[i], p]));
+const CRK_AT = [1, 2, 4, 6, 8, 10, CRACKS.length]; // segments showing after each jolt
+const ecv = document.createElement("canvas"), ectx = ecv.getContext("2d", { willReadFrequently: true });
+let EL = null; // egg layers: [shape, body, crack] x {sharp, r1, r3, r7}
+function eggLayers(a, b, sway, nCrack, lit) {
+  const cw = Math.ceil(a * 2.4) + 4, ch = Math.ceil(b * 2) + 4;
+  if (ecv.width !== cw || ecv.height !== ch) { ecv.width = cw; ecv.height = ch; EL = [0, 1, 2, 3].map(() => new Float32Array(cw * ch * 3)); }
+  const c = ectx, ox = cw / 2, oy = ch / 2;
+  c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cw, ch); c.globalCompositeOperation = "source-over";
+  const fw = a * 2.05, k = fw / 520, fr = (-16 + sway * 7) * Math.PI / 180, fx = ox - a * .02 + sway * a * .04, fy = oy + b * .14;
+  const T = (x, y) => [fx + ((x - 260) * Math.cos(fr) - (y - 150) * Math.sin(fr)) * k, fy + ((x - 260) * Math.sin(fr) + (y - 150) * Math.cos(fr)) * k];
+  const poly = (pts, col) => { c.fillStyle = col; c.beginPath(); pts.forEach((p, i) => { const [x, y] = T(...p); i ? c.lineTo(x, y) : c.moveTo(x, y); }); c.closePath(); c.fill(); };
+  for (const f of FINS) poly(f, "rgb(184,0,0)"); poly(BODY, "rgb(255,255,0)");
+  c.globalCompositeOperation = "lighter"; c.strokeStyle = "rgb(0,0,255)"; c.lineWidth = 1; c.lineCap = "square"; c.beginPath();
+  for (let s = 0; s < Math.min(nCrack, CRACKS.length); s++) {
+    const [[x1, y1], [x2, y2]] = CRACKS[s], f = clamp(nCrack - s, 0, 1);
+    c.moveTo(ox + x1 * a, oy + y1 * b); c.lineTo(ox + lerp(x1, x2, f) * a, oy + lerp(y1, y2, f) * b);
+  }
+  c.stroke();
+  const d = c.getImageData(0, 0, cw, ch).data, [rx, ry] = T(300, 150), L0 = EL[0];
+  for (let y = 0, i = 0, j = 0; y < ch; y++) for (let x = 0; x < cw; x++, i += 4, j += 3) {
+    const body = d[i + 1] / 255, fins = d[i] / 255 * (body ? 1 : .62 + .38 * Math.sin(Math.atan2(y - ry, x - rx) * 30) ** 2);
+    L0[j] = Math.max(body, fins) * lit; L0[j + 1] = body * lit; L0[j + 2] = d[i + 2] / 255;
+  }
+  for (const [n, R] of [[1, 1], [2, 2], [3, 5]]) { EL[n].set(L0); blur(EL[n], tmp2(cw * ch), R, cw, ch); blur(EL[n], tmp2(cw * ch), R, cw, ch); }
+  return [cw, ch];
+}
+let _t2 = null; const tmp2 = n => (_t2 && _t2.length >= n * 3 ? _t2 : (_t2 = new Float32Array(n * 3)));
+// one half of the broken shell, in its own frame: ember outside, white-hot along the jagged break; the bottom
+// half is an open bowl you can see into, light still pooled inside
+function piece(u, v, a, b, top, edge) {
+  const yr = v / b, xr = u / (a * (1 + .13 * yr)), d = Math.hypot(xr, yr), zig = .1 * (Math.abs((((xr * 3.2) % 1) + 1) % 1 - .5) - .25);
+  const side = clamp(.5 + .5 * (xr * .8 - yr * .6), 0, 1), outer = .26 + .34 * side * Math.sqrt(clamp(1 - d * d, 0, 1));
+  if (top) return d < 1 && yr < -.1 + zig ? outer + edge * Math.exp(-(((yr + .1 - zig) / .07) ** 2)) : -1;
+  const ed = Math.hypot(xr / .97, (yr + .1) / .26);
+  if (ed < 1) return .18 + .55 * clamp(1 - ed, 0, 1) ** 1.5 * clamp((yr + .1) / .26 + .6, 0, 1) + edge * Math.exp(-(((ed - 1 + zig) / .1) ** 2));
+  return d < 1 && yr > -.1 ? outer + edge * Math.exp(-(((ed - 1 + zig) / .1) ** 2)) : -1;
+}
+// crisp pixel layer on top of everything: cursor, egg, beam, flash, rings, shell halves
 function introTop(t) {
   if (t >= END) return;
   const cx = W / 2 | 0, cy = H / 2 | 0, u = Math.max(1, Math.round(3 / PX * 2));
-  if (t < .65) { // blinking cursor pixel
+  if (t < FORM) { // blinking cursor pixel
     if ((t * 3.2 | 0) % 2 === 0) for (let y = 0; y < u; y++) for (let x = 0; x < u; x++) setPx(cx + x, cy + y, 255, 236, 200);
     return;
   }
-  if (t < CRACK) { // egg swells and pulses faster as it nears the crack; hairline cracks spread over its shell
-    const k = (t - .65) / (CRACK - .65); let jolt = 0, steps = 0;
-    for (const j of JOLTS) if (k >= j) { steps++; jolt = Math.max(jolt, Math.exp(-(k - j) * (CRACK - .65) * 7)); } // decaying shake after each jolt
-    const r = 5 + 13 * Math.min(1, k * 1.6) ** .7 + jolt * 1.2, rx = r * .82;
-    const sh = jolt * Math.sin(t * 38) * (.25 + .2 * steps / JOLTS.length), ox = Math.round(jolt * Math.sin(t * 31) * 2); // tilt (shear) + sideways hop
-    for (let y = -r - 14 | 0; y <= r + 14; y++) for (let xx = -r - 14 | 0; xx <= r + 14; xx++) {
-      const x = xx - y * sh, d = Math.hypot(x / rx, y / r);
-      if (d < 1) { const l = (1 - d * .35) * (1 + jolt * .15); setPx(cx + xx + ox, cy + y, 255 * l, (225 + 20 * k) * l, (170 + 70 * k) * l); }
-      else { const g = Math.max(0, 1 - (d - 1) * 3.2) * (.35 + .5 * k + jolt * .6), b = BAYER[((y & 3) * 4 + (x & 3))] / 32 + .5; if (g * b > .3) addPx(cx + xx + ox, cy + y, 255 * g, 150 * g, 70 * g); }
+  const B = Math.round(Math.min(W, H) * .19), A = B * .74;
+  if (t < CRACK) {
+    const grow = eOutBack((t - FORM) / (GROWN - FORM)), lit = eInOut((t - FORM - .3) / 1.2);  // swells from the pixel; the fish's light comes up
+    const k = clamp((t - GROWN) / (CRACK - GROWN), 0, 1); let jolt = 0, steps = 0, since = 9;
+    for (const j of JOLTS) if (k >= j) { steps++; since = (k - j) * (CRACK - GROWN); }
+    jolt = steps ? Math.exp(-since * 6) : 0;                                                    // decays after each jolt
+    const rock = jolt * Math.sin(since * 34) * (.07 + .07 * steps / JOLTS.length) + Math.sin(t * 2.1) * .012 * lit; // damped rock + idle sway
+    const hop = Math.round(-jolt * 2.5 * Math.abs(Math.sin(since * 17)));
+    const crackN = steps ? lerp(CRK_AT[steps - 2] || 0, CRK_AT[steps - 1], eOutCubic(since / .22)) : 0;
+    const sway = Math.sin(t * 1.7) * .6 + jolt * Math.sin(since * 25) * 1.4;                    // the fish stirs inside, flinches at each jolt
+    const breath = .86 + .14 * Math.sin(t * 3.1) + .5 * jolt;
+    const a = A * grow, b = B * grow, [cw, ch] = eggLayers(A, B, sway, crackN, lit * breath);
+    const beamT = k >= BEAM ? (k - BEAM) * (CRACK - GROWN) : -1, beamL = Math.max(W, H) * eOutExpo(beamT / .55);
+    const hx = .58 * A, hy = -.6 * B, ba = -52 * Math.PI / 180, bux = Math.cos(ba), buy = Math.sin(ba);
+    const cr = Math.cos(rock), sr = Math.sin(rock), px0 = cx, py0 = cy + b;                     // rocks on its base
+    const reach = (b + Math.max(W, H)) | 0, x0 = beamT >= 0 ? 0 : Math.max(0, cx - a * 3.4 | 0), x1 = beamT >= 0 ? W : Math.min(W, cx + a * 3.4 | 0);
+    const y0 = beamT >= 0 ? 0 : Math.max(0, cy - b * 2.6 | 0), y1 = beamT >= 0 ? H : Math.min(H, cy + b * 2.6 | 0);
+    const L0 = EL[0], L1 = EL[1], L2 = EL[2], L3 = EL[3], amp = 1.7;
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+      const qx = x - px0, qy = y - py0 - hop, lu = (qx * cr + qy * sr) / grow, lv = (-qx * sr + qy * cr) / grow + B; // egg frame, full size
+      const dy = lv / B, d = Math.hypot(lu / (A * (1 + .13 * dy)), dy);
+      let v;
+      if (d < 1) {
+        const ix = Math.round(lu + cw / 2), iy = Math.round(lv + ch / 2), j = (clamp(iy, 0, ch - 1) * cw + clamp(ix, 0, cw - 1)) * 3;
+        v = (.34 + .3 * clamp(1 - (d / .98) ** 2, 0, 1) ** 1.2) * lerp(.8, 1, lit) * clamp((t - FORM) / .35, .35, 1)
+          + L0[j] * .3 + L1[j] * .42 + L2[j] * .2 + L3[j] * .16 + L1[j + 1] * .32
+          + L0[j + 2] * 1.3 + L1[j + 2] * 1.2 + L2[j + 2] * .6;
+        const hr = Math.hypot(lu - hx, lv - hy), ha = Math.atan2(lv - hy, lu - hx);              // the chip knocked out by the last jolt
+        if (beamT >= 0) v = hr < B * .1 * eOutBack(beamT / .25) * (1 + .3 * Math.sin(5 * ha + 1)) ? 1.5 : v + .5 * Math.exp(-hr / (B * .15));
+        const o = HEATL.subarray(hv(v), hv(v) + 3); putQ(x, y, o[0], o[1], o[2], amp);
+      } else {
+        const o2 = d - 1, th = Math.atan2(lv, lu);
+        const rays = (Math.sin(5 * th + 1) + Math.sin(9 * th + 4) + Math.sin(13 * th + 2) + Math.sin(21 * th + 5)) / 4;
+        v = (.5 * Math.exp(-o2 * 4.5) + .26 * Math.exp(-o2 * 2.3) * (.5 + .8 * Math.max(0, rays) ** 1.5)) * lerp(.45, 1, lit) * grow * (1 + .6 * jolt);
+        if (beamT >= 0) {
+          const bx = lu - hx, by = lv - hy, tt = bx * bux + by * buy, pp = -bx * buy + by * bux, w = 3 + Math.max(0, tt) * .3;
+          if (tt > 0 && tt < beamL) v += Math.exp(-((pp / w) ** 2)) * Math.exp(-tt / (Math.min(W, H) * .5)) * (.45 + .55 * vnoise(pp / w * 4, 3)) * 1.05 * clamp((beamL - tt) / 10, 0, 1);
+        }
+        if (v < .02) continue;
+        const i = (y * W + x) * 4, o = HEATL.subarray(hv(v), hv(v) + 3);
+        putQ(x, y, buf[i] + o[0], buf[i + 1] + o[1], buf[i + 2] + o[2], amp);
+      }
     }
-    for (let c = 0; c < Math.min(3, steps); c++) { // cracks: each jolt adds a crack or lengthens them
-      let x = 0, y = -r * .2, a = c * 2.1 + .4; const n = Math.max(0, steps - c) / JOLTS.length * r * 1.6;
-      for (let s = 0; s < n; s++) { a += Math.sin(s * 1.7 + c * 5) * .9; x += Math.cos(a); y += Math.sin(a); if (Math.hypot(x / rx, y / r) < .97) { const py = Math.round(y); setPx(cx + Math.round(x + py * sh) + ox, cy + py, 90, 40, 20); } }
+    if (beamT >= 0) for (let n = 0; n < 9; n++) { // shell flecks riding out on the beam
+      const tt = ((beamT * 60 + n * 23) % (beamL * .8)) + 6, pp = Math.sin(n * 7.3) * 3;
+      const lu = hx + bux * tt - buy * pp, lv = hy + buy * tt + bux * pp - B;
+      setPx(Math.round(px0 + lu * cr - lv * sr), Math.round(py0 + hop + lu * sr + lv * cr), 255, 225, 170);
     }
     return;
   }
-  const e = t - CRACK, fl = Math.max(0, 1 - e / .6) ** 1.6; // long white-out flash, hot core lingers
+  const e = t - CRACK, fl = Math.max(0, 1 - e / .5) ** 1.8; // white-out flash, hot core lingers a moment
   if (fl > 0) for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i += 4) {
-    const d = Math.hypot(x - cx, y - cy), v = fl * (330 - d * .45) + Math.max(0, 1 - e / 1.2) * Math.max(0, 260 - d * 4);
+    const d = Math.hypot(x - cx, y - cy), v = fl * (260 - d * 1.1) + Math.max(0, 1 - e / .8) * Math.max(0, 230 - d * 4.5);
     if (v > 0) { buf[i] += v; buf[i + 1] += v * .9; buf[i + 2] += v * .75; }
   }
-  // three shock rings, staggered, warm -> cyan -> magenta, thick dithered bands
-  [[0, 1, [255, 200, 120]], [.12, .75, [120, 230, 255]], [.28, .55, [255, 110, 200]]].forEach(([d0, sp, c]) => {
+  // two shock rings, warm then the planet's blue, thick dithered bands
+  [[0, 1, [255, 200, 120]], [.14, .7, [120, 210, 255]]].forEach(([d0, sp, c]) => {
     const q = e - d0; if (q <= 0) return;
-    const rr = q * Math.max(W, H) * 1.1 * sp, th = 4 + q * 14, fade = Math.max(0, 1 - q / 1.6);
+    const rr = eOutCubic(q / 1.4) * Math.max(W, H) * .95 * sp, th = 3 + q * 10, fade = Math.max(0, 1 - q / 1.4);
     if (fade > 0) for (let a = 0; a < 6.283; a += .7 / Math.max(rr, 8)) for (let w = 0; w < th; w++) {
       const x = cx + Math.cos(a) * (rr - w) | 0, y = cy + Math.sin(a) * (rr - w) * .9 | 0, g = fade * (1 - w / th) ** .7;
       if (g > BAYER[(y & 3) * 4 + (x & 3)] / 40 + .35) addPx(x, y, c[0] * g, c[1] * g, c[2] * g);
     }
   });
-  // shell shards + sparks fly out with streaks, slowing and fading
-  if (!sparks) sparks = Array.from({ length: 90 }, (_, n) => ({ a: rnd(0, 6.283), v: rnd(.25, 1) * (n < 14 ? .5 : 1.2), big: n < 14, c: [[255, 240, 200], [255, 170, 80], [140, 230, 255], [255, 120, 210]][n % 4] }));
+  // sparks + small shell shards fly out, slowing and fading
+  if (!sparks) sparks = Array.from({ length: 70 }, (_, n) => ({ a: rnd(0, 6.283), v: rnd(.25, 1) * (n < 12 ? .45 : 1.1), big: n < 12, c: [[255, 240, 200], [255, 170, 80], [140, 230, 255], [255, 120, 210]][n % 4] }));
   const D = Math.max(W, H);
   for (const p of sparks) {
-    const life = Math.max(0, 1 - e / (p.big ? 1.6 : 1.1)); if (!life) continue;
-    const dist = D * .7 * p.v * (1 - Math.exp(-e * 2.6)), sx = Math.cos(p.a), sy = Math.sin(p.a);
-    const L = p.big ? 2 : 3 + 10 * life * p.v;
+    const life = Math.max(0, 1 - e / (p.big ? 1.5 : 1)); if (!life) continue;
+    const dist = D * .6 * p.v * (1 - Math.exp(-e * 2.6)), sx = Math.cos(p.a), sy = Math.sin(p.a), L = p.big ? 2 : 3 + 9 * life * p.v;
     for (let k = 0; k < L; k++) { const x = cx + sx * (dist - k) | 0, y = cy + sy * (dist - k) | 0, g = life * (1 - k / L);
       if (p.big) { for (let o = 0; o < 4; o++) setPx(x + (o & 1), y + (o >> 1), 255 * g, 225 * g, 170 * g); } else addPx(x, y, p.c[0] * g, p.c[1] * g, p.c[2] * g); }
   }
-  // screen shake (whole canvas), strongest at the crack, gone in ~0.7s
-  const k = Math.max(0, 1 - e / .7) ** 2 * 10;
-  const z = 1 + .14 * (1 - ss(0, 1, e / 1.9)); // blast pushes the sky toward you, then it settles back into place
+  // the two halves of the shell: the cap tumbles up and away, the bowl drifts down; both fizzle out
+  const E = eOutCubic(e / 1.1), fade = 1 - clamp((e - .45) / .8, 0, 1), edge = .95 * (1 - .55 * E), sc = 1 - .45 * E; // halves tumble away, shrinking into the distance
+  if (fade > 0) for (const [top, dx, dy, rot] of [[1, -1.1 * A - .3 * A * e, -1.6 * B - .25 * B * e, -1.3], [0, -.9 * A - .2 * A * e, 1.1 * B + .15 * B * e, .55]]) {
+    const pcx = cx + dx * E, pcy = cy + dy * E - (top ? 0 : 0), r = rot * E, c = Math.cos(r), s = Math.sin(r);
+    const R = B * 1.3 | 0;
+    for (let y = -R; y <= R; y++) for (let x = -R; x <= R; x++) {
+      const lu = (x * c + y * s) / sc, lv = (-x * s + y * c) / sc, v = piece(lu, lv, A, B, top, edge);
+      if (v < 0 || fade <= BAYER[((y + 64) & 3) * 4 + ((x + 64) & 3)] / 20 + .5) continue;
+      const o = HEATL.subarray(hv(v), hv(v) + 3); putQ(Math.round(pcx + x), Math.round(pcy + y), o[0], o[1], o[2], 1.4);
+    }
+  }
+  // the blast shakes the view and pushes the sky toward you, then it settles back
+  const k = Math.max(0, 1 - e / .6) ** 2 * 6, z = 1 + .1 * (1 - eInOut(e / 1.8));
   cv.style.transform = z > 1.0005 || k > .1 ? `translate(${(Math.sin(e * 90) * k).toFixed(1)}px, ${(Math.cos(e * 77) * k).toFixed(1)}px) scale(${(z + k * .004).toFixed(4)})` : "";
 }
 let sparks = null;
@@ -735,9 +853,9 @@ function frame(ms) {
   clock += rdt * (reduce ? .25 : 1); // sky clock: slower under reduced motion, pauses with the tab
   const w0 = performance.now();
   TIME.value = ms / 1000;
-  if (it < END) { it += rdt * IN; if (!launched && it >= SWIM) launch(); if (it >= END) document.documentElement.classList.remove("intro"); }
-  const fk = launched ? 1 : 0; // fish light ramps in at the crack
-  if (launched) for (const f of fish) { update(f, dt); pose(f); }
+  if (it < END) { it += rdt * IN; if (!hatched && it >= CRACK) hatch(); if (!launched && it >= SWIM) launch(); if (it >= END) document.documentElement.classList.remove("intro"); }
+  const fk = hatched ? 1 : 0; // fish light comes on with the hatch
+  for (const f of fish) { f.group.visible = outFish(f); if (outFish(f)) { update(f, dt); pose(f); } }
   renderer.render(scene, camera);
   fctx.clearRect(0, 0, W, H); fctx.imageSmoothingQuality = "high"; fctx.drawImage(glc, 0, 0, W, H);
   const fd = fctx.getImageData(0, 0, W, H).data;
@@ -789,7 +907,7 @@ function start() { if (!raf && !document.hidden) { last = 0; raf = requestAnimat
 document.addEventListener("visibilitychange", () => { if (document.hidden) { cancelAnimationFrame(raf); raf = 0; } else start(); });
 
 build();
-if (location.search.includes("debug")) window.__tank = { fish: () => fish, dims: () => [TW, TH], work: () => work, qual: () => qual, comet: () => comet, spawn: () => { cometT = 0; shootT = 0; }, intro: v => { it = v; launched = v >= SWIM; if (launched) launch(); } };
+if (location.search.includes("debug")) window.__tank = { fish: () => fish, dims: () => [TW, TH], work: () => work, qual: () => qual, comet: () => comet, spawn: () => { cometT = 0; shootT = 0; }, intro: v => { it = v; if (v >= CRACK && !hatched) hatch(); if (v >= SWIM && !launched) launch(); } };
 let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(build, 200); });
 start();
 
