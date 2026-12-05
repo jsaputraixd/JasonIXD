@@ -77,28 +77,25 @@
   a.ftag:focus-visible { outline: 2px solid var(--cream); outline-offset: 4px; }
 
   /* ring that marks the fish you stopped */
-  .halo { position: fixed; z-index: 3; left: 0; top: 0; border-radius: 50%; border: 2px dashed rgba(255,190,60,.7); pointer-events: none;
-    opacity: 0; transition: opacity .25s ease; animation: orbit 14s linear infinite; }
+  .halo { position: fixed; z-index: 3; left: 0; top: 0; border-radius: 50%; pointer-events: none; opacity: 0; transition: opacity .5s ease;
+    border: 1px solid rgba(255,210,140,.32); box-shadow: 0 0 18px rgba(255,160,70,.22), inset 0 0 18px rgba(255,160,70,.14); }
   .halo.on { opacity: 1; }
 
-  /* bubble when a fish is tapped */
-  .bubble { position: fixed; z-index: 6; left: 0; top: 0; width: 230px; padding: 12px 14px 14px; background: rgba(6,9,18,.94); border: 2px solid var(--yellow);
-    box-shadow: 4px 4px 0 var(--red), 0 0 34px rgba(255,190,60,.28); visibility: hidden; pointer-events: none; }
-  .bubble.on { visibility: visible; pointer-events: auto; animation: pop .22s steps(4); }
-  @keyframes pop { from { clip-path: inset(40% 30% 40% 30%); } to { clip-path: inset(-20px -20px -20px -20px); } }
-  .bubble .tip { position: absolute; bottom: -9px; width: 14px; height: 14px; margin-left: -7px; background: rgba(6,9,18,.94);
-    border: solid var(--yellow); border-width: 0 2px 2px 0; transform: rotate(45deg); }
-  .bubble.below .tip { bottom: auto; top: -9px; transform: rotate(-135deg); }
-  .bubble small { display: block; padding-right: 28px; font: 600 10px/1.2 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--amber); }
-  .bubble strong { display: block; font: 700 22px/1.1 var(--disp); margin: 6px 0 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .bubble p { font: 400 13px/1.45 var(--mono); color: rgba(255,244,220,.72); margin-bottom: 14px; }
-  .bubble a { display: flex; justify-content: space-between; align-items: center; min-height: 44px; padding: 0 12px; text-decoration: none;
-    font: 600 12px var(--mono); letter-spacing: .14em; text-transform: uppercase; background: var(--yellow); color: var(--ink); box-shadow: 3px 3px 0 var(--orange); }
-  .bubble a:hover { transform: translate(-1px,-1px); box-shadow: 4px 4px 0 var(--orange); }
-  .bubble a:active { transform: translate(3px,3px); box-shadow: 0 0 0 var(--orange); }
-  .bubble button { position: absolute; top: 2px; right: 2px; width: 36px; height: 36px; border: 0; background: none; color: rgba(255,244,220,.6);
-    font: 600 13px var(--mono); cursor: pointer; }
-  .bubble button:hover { color: var(--yellow); }
+  /* a tapped fish: three quiet lines floating on a pool of dark, no box */
+  .bubble { position: fixed; z-index: 6; left: 0; top: 0; width: 230px; padding: 14px 16px; text-align: center; visibility: hidden; pointer-events: none; opacity: 0; }
+  .bubble::before { content: ""; position: absolute; z-index: -1; inset: -26px -34px; pointer-events: none;
+    background: radial-gradient(closest-side, rgba(3,4,8,.9), rgba(3,4,8,.66) 55%, rgba(3,4,8,0)); }
+  .bubble.on { visibility: visible; pointer-events: auto; animation: rise .45s cubic-bezier(.2,.7,.2,1) forwards; }
+  @keyframes rise { from { opacity: 0; filter: blur(6px); } to { opacity: 1; filter: blur(0); } }
+  .bubble small { display: block; font: 500 11px/1 var(--mono); letter-spacing: .2em; text-transform: uppercase; color: rgba(255,240,215,.6); }
+  .bubble strong { display: block; margin: 10px 0 12px; font: 700 18px/1.15 var(--disp); letter-spacing: .04em; color: #fff8ea;
+    text-shadow: 0 0 8px var(--tag), 0 0 22px var(--tag); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bubble a { display: inline-block; padding: 10px 4px 6px; min-height: 40px; text-decoration: none; font: 700 12px/1 var(--disp); letter-spacing: .22em;
+    text-transform: uppercase; color: #fff8ea; text-shadow: 0 0 8px var(--tag); background: linear-gradient(90deg, transparent, var(--tag), transparent) bottom / 100% 1px no-repeat;
+    transition: letter-spacing .4s ease; }
+  .bubble a:hover, .bubble a:focus-visible { letter-spacing: .3em; }
+  .bubble button { position: absolute; top: -6px; right: -6px; width: 36px; height: 36px; border: 0; background: none; color: rgba(255,240,215,.4); font: 400 12px var(--mono); cursor: pointer; }
+  .bubble button:hover { color: #fff8ea; }
 
   /* the planet is the website */
   a.planet { position: fixed; z-index: 4; border-radius: 50%; text-decoration: none; }
@@ -117,7 +114,7 @@
   a.planet:hover .ring, a.planet:focus-visible .ring { border-color: rgba(255,210,140,.7); box-shadow: 0 0 24px rgba(255,170,70,.45), inset 0 0 18px rgba(255,150,60,.2); }
   a.planet:focus-visible { outline: none; }
   @keyframes orbit { to { transform: rotate(1turn); } }
-  @media (prefers-reduced-motion: reduce) { a.planet .ring, .halo, .bubble.on { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { a.planet .ring, .bubble.on { animation: none; } .bubble.on { opacity: 1; } }
 </style>
 </head>
 <body>
@@ -129,7 +126,7 @@
 </div>
 <div class="hint fade"><i>tap</i> a fish · they don't bite</div>
 <div class="halo" aria-hidden="true"></div>
-<div class="bubble" role="dialog" aria-live="polite"><span class="tip"></span><button aria-label="Close" data-ui>✕</button><small></small><strong></strong><p></p><a><span></span><i aria-hidden="true">↗</i></a></div>
+<div class="bubble" role="dialog" aria-live="polite"><button aria-label="Close" data-ui>✕</button><small></small><strong></strong><a><span></span> ↗</a></div>
 <script type="module">
 import { api, getFish, fishPoint, planet, view } from "./tank.js";
 
@@ -155,9 +152,9 @@ dlg.addEventListener("click", e => { if (e.target === dlg) dlg.close(); });
 
 // betta, goldfish, oranda
 const CREW = [
-  { k: "instagram", who: "betta", go: "follow", col: [120, 190, 255], say: "Sketches, motion, and the occasional lunch photo." },
-  { k: "linkedin", who: "goldfish", go: "connect", col: [255, 150, 60], say: "Very professional. Forgets it's on LinkedIn every three seconds." },
-  { k: "email", who: "oranda", go: "say hi", col: [255, 120, 120], say: "The one with the big brain. Actually reads the inbox." },
+  { k: "instagram", who: "betta", go: "follow", col: [120, 190, 255] },
+  { k: "linkedin", who: "goldfish", go: "connect", col: [255, 150, 60] },
+  { k: "email", who: "oranda", go: "say hi", col: [255, 120, 120] },
 ];
 const bubble = document.querySelector(".bubble"), halo = document.querySelector(".halo"), hint = document.querySelector(".hint");
 const setLink = (a, url) => { a.href = url; if (url.startsWith("mailto:")) { a.removeAttribute("target"); a.removeAttribute("rel"); } else { a.target = "_blank"; a.rel = "noopener"; } };
@@ -179,7 +176,8 @@ let held = null, heldT = 0;
 function hold(i) {
   const f = getFish()[i], c = CREW[i], l = LINKS[c.k]; release();
   held = i; heldT = 10; f.hold = { x: f.x, y: f.y };
-  bubble.querySelector("small").textContent = `${l.label} · via ${c.who}`; bubble.querySelector("a span").textContent = c.go; bubble.querySelector("strong").textContent = l.note; bubble.querySelector("p").textContent = c.say;
+  bubble.querySelector("small").textContent = l.label; bubble.querySelector("a span").textContent = c.go; bubble.querySelector("strong").textContent = l.note;
+  bubble.style.setProperty("--tag", `rgba(${c.col},.75)`);
   setLink(bubble.querySelector("a"), l.url);
   bubble.classList.remove("on"); void bubble.offsetWidth; bubble.classList.add("on"); halo.classList.add("on"); 
   hint.classList.add("gone");
@@ -226,9 +224,7 @@ api.onFrame = dt => {
       Object.assign(halo.style, { width: 2 * r + "px", height: 2 * r + "px", left: mid[0] - r + "px", top: mid[1] - r + "px" });
       const bw = 230, bh = bubble.offsetHeight, below = mid[1] - r - bh - 16 < 50;
       const bx = Math.min(innerWidth - bw - 12, Math.max(12, mid[0] - bw / 2)), by = below ? mid[1] + r + 14 : mid[1] - r - bh - 14;
-      bubble.classList.toggle("below", below);
       bubble.style.transform = `translate(${bx}px, ${by}px)`;
-      bubble.querySelector(".tip").style.left = Math.min(bw - 18, Math.max(18, mid[0] - bx)) + "px";
     }
   });
   if (held != null && (heldT -= dt) < 0) release();
