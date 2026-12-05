@@ -124,8 +124,21 @@
   a.planet.left span { right: auto; left: calc(100% + 24px); text-align: left; }
   a.planet:hover .ring, a.planet:focus-visible .ring { border-color: rgba(255,210,140,.7); box-shadow: 0 0 24px rgba(255,170,70,.45), inset 0 0 18px rgba(255,150,60,.2); }
   a.planet:focus-visible { outline: none; }
+  /* at rest the planet breathes a warm glow so it reads as the thing to press */
+  a.planet::before { content: ""; position: absolute; inset: -30%; border-radius: 50%; pointer-events: none;
+    background: radial-gradient(closest-side, rgba(255,160,70,.28), rgba(255,120,50,.1) 60%, transparent); animation: breathe 4.5s ease-in-out infinite; }
+  @keyframes breathe { 0%, 100% { opacity: .55; transform: scale(.94); } 50% { opacity: 1; transform: scale(1.06); } }
+  a.planet .ring { transition: inset .5s cubic-bezier(.2,.7,.2,1), border-color .4s ease, box-shadow .4s ease; }
+  a.planet:hover .ring, a.planet:focus-visible .ring { inset: -9px; animation-duration: 9s; }
+  a.planet:hover .ring::after, a.planet:focus-visible .ring::after { box-shadow: 0 0 12px #fff, 0 0 26px rgba(255,190,60,1); }
+  /* the pull: light floods out of the planet, then the site opens */
+  .warp { position: fixed; inset: 0; z-index: 30; pointer-events: none; opacity: 0;
+    background: radial-gradient(circle at var(--x) var(--y), #fff8ea 0, #ffd08a 8%, #ff8a3a 22%, rgba(170,40,28,.85) 42%, rgba(3,4,8,.95) 70%);
+    clip-path: circle(0 at var(--x) var(--y)); }
+  .warping .warp { opacity: 1; clip-path: circle(150% at var(--x) var(--y)); transition: clip-path .8s cubic-bezier(.6,0,.4,1) .7s, opacity .25s ease .7s; }
+  .warping a.planet::before { animation: none; opacity: 1; transform: scale(1.8); transition: transform .45s cubic-bezier(.2,.7,.2,1); }
   @keyframes orbit { to { transform: rotate(1turn); } }
-  @media (prefers-reduced-motion: reduce) { a.planet .ring, .bubble.on { animation: none; } .bubble.on { opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { a.planet .ring, a.planet::before, .bubble.on { animation: none; } .bubble.on { opacity: 1; } }
 </style>
 </head>
 <body>
@@ -140,7 +153,7 @@
 <div class="halo" aria-hidden="true"></div>
 <div class="bubble" role="dialog" aria-live="polite"><button aria-label="Close" data-ui>✕</button><small></small><strong></strong><a><span></span> ↗</a></div>
 <script type="module">
-import { api, getFish, fishPoint, planet, view } from "./tank.js";
+import { api, getFish, fishPoint, planet, view, pointer, toWorldPt, isReduced } from "./tank.js";
 
 // links + the plain list view
 const LINKS = {
@@ -182,6 +195,19 @@ const tags = CREW.map(({ k, who }) => {
 const pl = document.createElement("a"); pl.className = "planet fade"; setLink(pl, LINKS.site.url);
 pl.innerHTML = `<i class="ring"></i><span>Website<em>${LINKS.site.note} ↗</em></span>`; pl.setAttribute("aria-label", "Website, " + LINKS.site.note);
 document.body.append(pl);
+// click the planet: every fish is pulled toward it, it blooms, light floods the screen, then the site opens here.
+// Cmd/Ctrl/Shift/middle-click keep the normal new tab; reduced motion goes straight there.
+const warp = document.createElement("div"); warp.className = "warp"; document.body.append(warp);
+pl.addEventListener("click", e => {
+  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button) return;
+  e.preventDefault(); release();
+  if (isReduced()) { location.href = LINKS.site.url; return; }
+  const p = planet(); warp.style.setProperty("--x", p.x + "px"); warp.style.setProperty("--y", p.y + "px");
+  [pointer.x, pointer.y] = toWorldPt(p.x, p.y); pointer.on = true;   // the fish's lure, aimed at the planet
+  document.documentElement.classList.add("warping");
+  setTimeout(() => { location.href = LINKS.site.url; }, 1550);
+});
+addEventListener("pageshow", () => { document.documentElement.classList.remove("warping"); pointer.on = false; }); // back button: tank as it was
 function placePlanet() { const p = planet(); if (!p) return; Object.assign(pl.style, { left: p.x - p.r + "px", top: p.y - p.r + "px", width: 2 * p.r + "px", height: 2 * p.r + "px" }); pl.classList.toggle("left", p.x < innerWidth / 2); }
 
 let held = null, heldT = 0;
