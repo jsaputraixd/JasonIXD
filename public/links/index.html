@@ -81,6 +81,17 @@
     border: 1px solid rgba(255,210,140,.32); box-shadow: 0 0 18px rgba(255,160,70,.22), inset 0 0 18px rgba(255,160,70,.14); }
   .halo.on { opacity: 1; }
 
+  /* focus: tapping a fish pulls it into focus; the tank, the other fish and their labels fall soft behind it */
+  .focus { position: fixed; inset: 0; z-index: 3; pointer-events: none; opacity: 0; transition: opacity .55s cubic-bezier(.2,.7,.2,1);
+    -webkit-backdrop-filter: blur(7px) brightness(.72) saturate(.85); backdrop-filter: blur(7px) brightness(.72) saturate(.85);
+    -webkit-mask-image: radial-gradient(circle var(--r, 80px) at var(--x, 50%) var(--y, 50%), transparent 62%, #000 100%);
+            mask-image: radial-gradient(circle var(--r, 80px) at var(--x, 50%) var(--y, 50%), transparent 62%, #000 100%); }
+  .focused .focus { opacity: 1; }
+  a.ftag, i.thread, a.planet span, .credits, .hint { transition: opacity .55s ease, filter .55s ease; }
+  .focused a.ftag:not(.held), .focused i.thread:not(.held), .focused a.planet span, .focused .credits { opacity: .25; filter: blur(2px); }
+  .focused a.ftag.held { opacity: 0; } /* its window says it now */
+  @media (prefers-reduced-motion: reduce) { .focus, a.ftag, i.thread, a.planet span, .credits { transition: none; } }
+
   /* a tapped fish: three quiet lines floating on a pool of dark, no box */
   .bubble { position: fixed; z-index: 6; left: 0; top: 0; width: 230px; padding: 14px 16px; text-align: center; visibility: hidden; pointer-events: none; opacity: 0; }
   .bubble::before { content: ""; position: absolute; z-index: -1; inset: -26px -34px; pointer-events: none;
@@ -125,6 +136,7 @@
   <p class="motto">DREAM <i>·</i> THINK <i>·</i> BUILD</p>
 </div>
 <div class="hint fade"><i>tap</i> a fish · they don't bite</div>
+<div class="focus" aria-hidden="true"></div>
 <div class="halo" aria-hidden="true"></div>
 <div class="bubble" role="dialog" aria-live="polite"><button aria-label="Close" data-ui>✕</button><small></small><strong></strong><a><span></span> ↗</a></div>
 <script type="module">
@@ -156,7 +168,7 @@ const CREW = [
   { k: "linkedin", who: "goldfish", go: "connect", col: [255, 150, 60] },
   { k: "email", who: "oranda", go: "say hi", col: [255, 120, 120] },
 ];
-const bubble = document.querySelector(".bubble"), halo = document.querySelector(".halo"), hint = document.querySelector(".hint");
+const bubble = document.querySelector(".bubble"), halo = document.querySelector(".halo"), focusEl = document.querySelector(".focus"), hint = document.querySelector(".hint");
 const setLink = (a, url) => { a.href = url; if (url.startsWith("mailto:")) { a.removeAttribute("target"); a.removeAttribute("rel"); } else { a.target = "_blank"; a.rel = "noopener"; } };
 
 const tags = CREW.map(({ k, who }) => {
@@ -179,12 +191,14 @@ function hold(i) {
   bubble.querySelector("small").textContent = l.label; bubble.querySelector("a span").textContent = c.go; bubble.querySelector("strong").textContent = l.note;
   bubble.style.setProperty("--tag", `rgba(${c.col},.75)`);
   setLink(bubble.querySelector("a"), l.url);
-  bubble.classList.remove("on"); void bubble.offsetWidth; bubble.classList.add("on"); halo.classList.add("on"); 
+  bubble.classList.remove("on"); void bubble.offsetWidth; bubble.classList.add("on"); halo.classList.add("on");
+  document.documentElement.classList.add("focused"); tags.forEach((t, k) => { t.a.classList.toggle("held", k === i); t.th.classList.toggle("held", k === i); });
   hint.classList.add("gone");
 }
 function release() {
   if (held != null) getFish()[held].hold = null;
   held = null; bubble.classList.remove("on"); halo.classList.remove("on");
+  document.documentElement.classList.remove("focused"); tags.forEach(t => { t.a.classList.remove("held"); t.th.classList.remove("held"); });
 }
 bubble.querySelector("button").onclick = release;
 addEventListener("keydown", e => { if (e.key === "Escape") release(); });
@@ -222,6 +236,7 @@ api.onFrame = dt => {
     if (held === i) {
       const head = fishPoint(f, .15), mid = fishPoint(f, .5), tl = fishPoint(f, 1), r = Math.max(44, Math.hypot(head[0] - tl[0], head[1] - tl[1]) * .7);
       Object.assign(halo.style, { width: 2 * r + "px", height: 2 * r + "px", left: mid[0] - r + "px", top: mid[1] - r + "px" });
+      focusEl.style.setProperty("--x", mid[0] + "px"); focusEl.style.setProperty("--y", mid[1] + "px"); focusEl.style.setProperty("--r", r * 2.5 + "px"); // the clear spot follows the fish
       const bw = 230, bh = bubble.offsetHeight, below = mid[1] - r - bh - 16 < 50;
       const bx = Math.min(innerWidth - bw - 12, Math.max(12, mid[0] - bw / 2)), by = below ? mid[1] + r + 14 : mid[1] - r - bh - 14;
       bubble.style.transform = `translate(${bx}px, ${by}px)`;
