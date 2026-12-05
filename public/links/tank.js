@@ -907,7 +907,6 @@ function start() { if (!raf && !document.hidden) { last = 0; raf = requestAnimat
 document.addEventListener("visibilitychange", () => { if (document.hidden) { cancelAnimationFrame(raf); raf = 0; } else start(); });
 
 build();
-if (location.search.includes("debug")) window.__tank = { fish: () => fish, dims: () => [TW, TH], work: () => work, qual: () => qual, comet: () => comet, spawn: () => { cometT = 0; shootT = 0; }, intro: v => { it = v; if (v >= CRACK && !hatched) hatch(); if (v >= SWIM && !launched) launch(); } };
 let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(build, 200); });
 start();
 
