@@ -25,37 +25,50 @@
   :focus-visible { outline: 2px solid var(--cream); outline-offset: 3px; }
 
   /* the plain list: screen readers, keyboards, people in a hurry */
-  .listbtn { position: fixed; z-index: 20; bottom: max(14px, env(safe-area-inset-bottom)); right: max(14px, env(safe-area-inset-right));
-    font: 600 11px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--cream); background: rgba(3,4,8,.6);
-    border: 2px solid rgba(255,244,220,.35); padding: 8px 10px; min-height: 40px; cursor: pointer; }
-  .listbtn:hover { border-color: var(--yellow); color: var(--yellow); }
-  dialog.list { margin: auto; width: min(340px, 92vw); background: #070a12; color: var(--cream); border: 2px solid var(--orange);
-    box-shadow: 6px 6px 0 var(--red); padding: 20px; }
-  dialog.list::backdrop { background: rgba(3,4,8,.7); backdrop-filter: blur(3px); }
-  .list-h { font: 700 22px/1 var(--disp); color: var(--yellow); margin-bottom: 14px; }
-  .list-h span { font: 400 13px var(--mono); color: var(--cream); opacity: .7; }
+  /* the plain list: screen readers, keyboards, people in a hurry. Sits on the name's bottom line, same voice. */
+  .listbtn { position: fixed; z-index: 20; right: max(26px, env(safe-area-inset-right)); bottom: calc(max(26px, env(safe-area-inset-bottom)) - 22px); /* text sits on the motto's baseline */
+    padding: 14px 0; min-height: 40px; border: 0; background: none; cursor: pointer; font: 700 12px/1 var(--disp); letter-spacing: .2em; text-transform: uppercase;
+    color: #fff8ea; text-shadow: 0 0 2px rgba(3,4,8,.9), 0 0 10px rgba(3,4,8,.85), 0 0 12px rgba(255,170,70,.5); transition: letter-spacing .4s ease, opacity 1.2s ease; }
+  .listbtn::after { content: ""; display: block; height: 1px; margin-top: 7px; background: linear-gradient(90deg, transparent, rgba(255,190,110,.7), transparent); }
+  .listbtn:hover, .listbtn:focus-visible { letter-spacing: .26em; outline: none; }
+  /* phones: no room beside the name, so it becomes the last line of the name's column */
+  @media (max-width: 560px) {
+    .listbtn { right: auto; left: max(26px, env(safe-area-inset-left)); }
+    .listbtn::after { background: linear-gradient(90deg, rgba(255,190,110,.7), transparent); }
+    html .credits { bottom: calc(max(26px, env(safe-area-inset-bottom)) + 30px); }
+  }
+  /* the list itself: dark glass, the card's name on top, hairlines of light between links */
+  dialog.list { margin: auto; width: min(360px, 90vw); padding: 34px 30px 26px; color: var(--cream); text-align: center; border: 0; border-radius: 28px;
+    background: radial-gradient(120% 90% at 50% 0%, rgba(40,18,24,.92), rgba(6,8,16,.94) 60%); box-shadow: 0 0 60px rgba(255,120,50,.14), inset 0 0 0 1px rgba(255,210,150,.12); }
+  dialog.list[open] { animation: rise .45s cubic-bezier(.2,.7,.2,1); }
+  dialog.list::backdrop { background: rgba(3,4,8,.55); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+  .list-h { font: 700 24px/1.05 var(--disp); letter-spacing: .03em; color: #fff8ea; text-shadow: 0 0 14px rgba(255,150,60,.5); margin-bottom: 22px; }
+  .list-h span { display: block; margin-top: 10px; font: 400 13px var(--mono); letter-spacing: 0; color: rgba(255,240,215,.62); text-shadow: none; }
   dialog.list ul { list-style: none; padding: 0; }
-  dialog.list a { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 48px; text-decoration: none;
-    font: 600 14px var(--mono); letter-spacing: .12em; text-transform: uppercase; border-top: 2px dashed rgba(255,190,60,.25); }
-  dialog.list a small { font: 400 13px var(--mono); letter-spacing: 0; text-transform: none; opacity: .55; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  dialog.list a:hover { color: var(--yellow); }
-  dialog.list form button { margin-top: 14px; width: 100%; min-height: 44px; font: 600 12px var(--mono); letter-spacing: .12em; text-transform: uppercase;
-    background: none; color: var(--cream); border: 2px solid rgba(255,244,220,.3); cursor: pointer; }
+  dialog.list li + li { background: linear-gradient(90deg, transparent, rgba(255,190,110,.35), transparent) top / 100% 1px no-repeat; }
+  dialog.list a { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px 0; min-height: 48px; text-decoration: none;
+    font: 700 13px/1 var(--disp); letter-spacing: .2em; text-transform: uppercase; color: #fff8ea; transition: letter-spacing .4s ease; }
+  dialog.list a small { font: 400 12.5px var(--mono); letter-spacing: .02em; text-transform: none; color: rgba(255,240,215,.55); }
+  dialog.list a:hover, dialog.list a:focus-visible { letter-spacing: .26em; text-shadow: 0 0 10px rgba(255,170,70,.6); outline: none; }
+  dialog.list form button { margin-top: 18px; padding: 12px 18px; min-height: 44px; border: 0; background: none; cursor: pointer;
+    font: 500 12px var(--mono); letter-spacing: .06em; color: rgba(255,240,215,.55); }
+  dialog.list form button:hover { color: #fff8ea; }
   @media (prefers-reduced-motion: reduce) { .js canvas#tank, .js .fade { transition: none; } }
 
   /* credits, bottom left: centred in its own soft pool of dark (and a light blur) so comets and dither never run through the letters */
   .credits { position: fixed; z-index: 2; left: max(26px, env(safe-area-inset-left)); bottom: max(26px, env(safe-area-inset-bottom)); pointer-events: none; }
-  .credits::before { content: ""; position: absolute; z-index: -1; inset: -54px -64px;
-    background: radial-gradient(closest-side, rgba(3,4,8,.82), rgba(3,4,8,.7) 50%, rgba(3,4,8,0));
-    -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px);
-    -webkit-mask-image: radial-gradient(closest-side, #000 60%, transparent); mask-image: radial-gradient(closest-side, #000 60%, transparent); }
+  /* the corner the name lives in falls into shadow, like a film title card: anchored to the corner, fading up and in */
+  .scrim { position: fixed; z-index: 1; left: 0; bottom: 0; width: min(820px, 70vw); height: min(560px, 62vh); pointer-events: none;
+    background: radial-gradient(ellipse 100% 100% at 0% 100%, rgba(3,4,8,.9) 0%, rgba(3,4,8,.78) 32%, rgba(3,4,8,.45) 58%, rgba(3,4,8,0) 82%); }
+  @media (max-width: 560px) { .scrim { width: 100vw; height: 48vh; background: linear-gradient(to top, rgba(3,4,8,.92) 0%, rgba(3,4,8,.75) 40%, rgba(3,4,8,0) 100%); } }
+  /* and each line carries a faint dark halo that follows its own letterforms, for when a bright fish swims behind it */
+  .credits h1, .credits p, .listbtn { text-shadow: 0 0 2px rgba(3,4,8,.9), 0 0 10px rgba(3,4,8,.85), 0 0 22px rgba(3,4,8,.6); }
   .credits .motto i { font-style: normal; color: rgba(255,244,220,.35); }
   /* the card's name: inscriptional capitals, lit warm by the egg */
   .credits h1 { font: 700 clamp(34px, 6.2vw, 72px)/1.04 var(--disp); color: var(--cream); letter-spacing: .02em;
-    text-shadow: 0 0 14px rgba(255,150,60,.55), 0 0 42px rgba(255,100,40,.3); }
+    text-shadow: 0 0 2px rgba(3,4,8,.9), 0 0 12px rgba(3,4,8,.8), 0 0 18px rgba(255,150,60,.5), 0 0 46px rgba(255,100,40,.28); }
   .credits p { margin-top: 12px; font: 400 15px/1.35 var(--mono); color: rgba(255,240,215,.78); }
   .credits .motto { margin-top: 8px; font: 500 11px/1 var(--mono); letter-spacing: .24em; color: rgba(255,170,90,.85); }
-  @media (max-width: 560px) { .credits { bottom: max(74px, calc(env(safe-area-inset-bottom) + 60px)); } } /* clear of the list button */
   .hint { position: fixed; z-index: 2; left: max(22px, env(safe-area-inset-left)); top: max(22px, env(safe-area-inset-top)); pointer-events: none; white-space: nowrap;
     font: 600 10px/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: rgba(255,244,220,.8); padding: 8px 10px; background: rgba(3,4,8,.6);
     border: 1px solid rgba(255,244,220,.18); transition: opacity .6s ease; }
@@ -133,27 +146,28 @@
   a.planet:hover .ring::after, a.planet:focus-visible .ring::after { box-shadow: 0 0 12px #fff, 0 0 26px rgba(255,190,60,1); }
   /* the pull: light floods out of the planet, then the site opens */
   .warp { position: fixed; inset: 0; z-index: 30; pointer-events: none; opacity: 0;
-    background: radial-gradient(circle at var(--x) var(--y), #fff8ea 0, #ffd08a 8%, #ff8a3a 22%, rgba(170,40,28,.85) 42%, rgba(3,4,8,.95) 70%);
-    clip-path: circle(0 at var(--x) var(--y)); }
-  .warping .warp { opacity: 1; clip-path: circle(150% at var(--x) var(--y)); transition: clip-path .8s cubic-bezier(.6,0,.4,1) .7s, opacity .25s ease .7s; }
-  .warping a.planet::before { animation: none; opacity: 1; transform: scale(1.8); transition: transform .45s cubic-bezier(.2,.7,.2,1); }
+    background: radial-gradient(circle at var(--x) var(--y), #fff 0, #fff8ea 30%, #ffd9a0 70%, #ffb070); }
+  .warping .warp { opacity: 1; transition: opacity .3s cubic-bezier(.5,0,.8,.4) 1.2s; }
+  /* the page's own UI steps aside so the jump owns the screen */
+  .warping a.ftag, .warping i.thread, .warping a.planet, .warping .credits, .warping .hint, .warping .listbtn, .warping .bubble { opacity: 0 !important; transition: opacity .3s ease !important; }
   @keyframes orbit { to { transform: rotate(1turn); } }
   @media (prefers-reduced-motion: reduce) { a.planet .ring, a.planet::before, .bubble.on { animation: none; } .bubble.on { opacity: 1; } }
 </style>
 </head>
 <body>
 <canvas id="tank" aria-hidden="true"></canvas>
+<div class="scrim fade" aria-hidden="true"></div>
 <div class="credits fade">
   <h1>Jason<br>Saputra</h1>
   <p>Product &amp; interaction designer</p>
   <p class="motto">DREAM <i>·</i> THINK <i>·</i> BUILD</p>
 </div>
-<div class="hint fade"><i>tap</i> a fish · they don't bite</div>
+<div class="hint fade"><i>tap</i> a fish · <i>tap</i> the water to feed them</div>
 <div class="focus" aria-hidden="true"></div>
 <div class="halo" aria-hidden="true"></div>
 <div class="bubble" role="dialog" aria-live="polite"><button aria-label="Close" data-ui>✕</button><small></small><strong></strong><a><span></span> ↗</a></div>
 <script type="module">
-import { api, getFish, fishPoint, planet, view, pointer, toWorldPt, isReduced } from "./tank.js";
+import { api, getFish, fishPoint, planet, view, pointer, toWorldPt, isReduced, warp as fly, unwarp } from "./tank.js";
 
 // links + the plain list view
 const LINKS = {
@@ -165,9 +179,9 @@ const LINKS = {
 const attrs = l => `href="${l.url}"${l.url.startsWith("mailto:") ? "" : ' target="_blank" rel="noopener"'}`;
 
 document.body.insertAdjacentHTML("beforeend", `
-<button class="listbtn" data-ui aria-haspopup="dialog">≡ boring version</button>
+<button class="listbtn" data-ui aria-haspopup="dialog">Just the links</button>
 <dialog class="list" aria-label="All links">
-  <p class="list-h">JASON SAPUTRA<br><span>Product &amp; Interaction Designer</span></p>
+  <p class="list-h">Jason Saputra<span>Product &amp; interaction designer</span></p>
   <ul>${Object.values(LINKS).map(l => `<li><a ${attrs(l)}>${l.label}<small>${l.note}</small></a></li>`).join("")}</ul>
   <form method="dialog"><button>back to the fish</button></form>
 </dialog>`);
@@ -195,7 +209,7 @@ const tags = CREW.map(({ k, who }) => {
 const pl = document.createElement("a"); pl.className = "planet fade"; setLink(pl, LINKS.site.url);
 pl.innerHTML = `<i class="ring"></i><span>Website<em>${LINKS.site.note} ↗</em></span>`; pl.setAttribute("aria-label", "Website, " + LINKS.site.note);
 document.body.append(pl);
-// click the planet: every fish is pulled toward it, it blooms, light floods the screen, then the site opens here.
+// click the planet: the fish turn to it, rings ripple out, the stars streak and the view falls into it, a white flash, then the site opens here.
 // Cmd/Ctrl/Shift/middle-click keep the normal new tab; reduced motion goes straight there.
 const warp = document.createElement("div"); warp.className = "warp"; document.body.append(warp);
 pl.addEventListener("click", e => {
@@ -204,10 +218,10 @@ pl.addEventListener("click", e => {
   if (isReduced()) { location.href = LINKS.site.url; return; }
   const p = planet(); warp.style.setProperty("--x", p.x + "px"); warp.style.setProperty("--y", p.y + "px");
   [pointer.x, pointer.y] = toWorldPt(p.x, p.y); pointer.on = true;   // the fish's lure, aimed at the planet
-  document.documentElement.classList.add("warping");
+  document.documentElement.classList.add("warping"); fly();
   setTimeout(() => { location.href = LINKS.site.url; }, 1550);
 });
-addEventListener("pageshow", () => { document.documentElement.classList.remove("warping"); pointer.on = false; }); // back button: tank as it was
+addEventListener("pageshow", () => { document.documentElement.classList.remove("warping"); pointer.on = false; unwarp(); }); // back button: tank as it was
 function placePlanet() { const p = planet(); if (!p) return; Object.assign(pl.style, { left: p.x - p.r + "px", top: p.y - p.r + "px", width: 2 * p.r + "px", height: 2 * p.r + "px" }); pl.classList.toggle("left", p.x < innerWidth / 2); }
 
 let held = null, heldT = 0;

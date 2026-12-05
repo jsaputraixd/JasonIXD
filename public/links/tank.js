@@ -49,13 +49,16 @@ function vnoiseP(x, y, px, py, sd) { // value noise that repeats every px x py l
 }
 function fbmP(x, y, px, py, sd) { let s = 0, a = .5; for (let o = 0; o < 5; o++) { s += a * vnoiseP(x, y, px, py, sd + o * 7919); x *= 2; y *= 2; px *= 2; py *= 2; a *= .5; } return s; }
 
-let planetAt, base, mask, sky, layers, cols, LW, LH, skyFull, stars;
+let zones = [], planetAt, base, mask, sky, layers, cols, LW, LH, skyFull, stars;
 const STARC = [[255,255,255],[200,230,255],[255,214,170],[170,240,240],[255,190,220]];
 function bakeSky() {
   base = new Uint8ClampedArray(W * H * 3); mask = new Float32Array(W * H * 2);
   sky = new Uint8ClampedArray(W * H * 4).fill(255); skyFull = true;
   const tall = H > W * 1.3, pcx = W * (tall ? .8 : .84), pcy = H * (tall ? .13 : .22), PR = Math.min(W, H) * (tall ? .09 : .075);
   planetAt = { x: pcx * PX, y: pcy * PX, r: PR * PX };
+  // keep-out for the fish: the planet, and its label beside it (label sits toward the screen centre)
+  const toW = (x, y, r) => ({ x: (x - W / 2) / UNIT, y: -(y - H / 2) / UNIT, r: r / UNIT }), side = pcx > W / 2 ? -1 : 1;
+  zones = [toW(pcx, pcy, PR + 14 / PX), toW(pcx + side * (PR + 90 / PX), pcy, 62 / PX)];
   for (let y = 0, i = 0, k = 0; y < H; y++) for (let x = 0; x < W; x++, i += 3, k += 2) {
     const xn = x / W, yn = y / H;
     let r = 3, g = 4 + 6 * yn, b = 9 + 8 * yn;
@@ -329,7 +332,7 @@ const widOf = (S, u) => S.wid * shape(S, u);
 // spine wave travelling head -> tail: near-rigid front third (tiny head counter-yaw), amplitude
 // growing steeply to the peduncle, scaled by beat strength; turning curves the body into the arc (follows the head on a string).
 // wk = wave number (higher = more of the body undulates), we = envelope steepness.
-const bz = (f, u) => Math.sin(f.ph - u * (f.sp.wk || 5.65)) * (.012 + .13 * Math.pow(u, f.sp.we || 2.4)) * (.25 + .75 * f.beat)
+const bz = (f, u) => Math.sin(f.ph - u * (f.sp.wk || 5.65)) * (.012 + .17 * Math.pow(u, f.sp.we || 2.4)) * (.2 + .8 * f.beat)
   - (f.bend || 0) * Math.pow(u, 1.6);
 
 function bodyGeometry(S) {
@@ -399,7 +402,7 @@ function rootOf(f, sp, q, side) {
 function updateFin(f, fin) {
   const { sp, side, NQ, NS } = fin, pos = fin.geo.attributes.position.array;
   const drag = clamp(f.yawRate * .45, -.8, .8), sag = .18 * (1 - .7 * Math.min(1, f.speed)), dt = f.dt || .016;
-  const wk = f.sp.wk || 5.65, wa = sp.kind === "tail" ? .32 * (.35 + .65 * f.beat) : .13;
+  const wk = f.sp.wk || 5.65, wa = sp.kind === "tail" ? .46 * (.3 + .7 * f.beat) : .13;
   const K = fin.K || (fin.K = new Float32Array(NS));
   const P14 = fin.P14 || (fin.P14 = Float32Array.from({ length: NS }, (_, j) => Math.pow(j / (NS - 1), 1.4)));
   const P13 = fin.P13 || (fin.P13 = Float32Array.from({ length: NS }, (_, j) => Math.pow(j / (NS - 1), 1.3)));
@@ -494,12 +497,17 @@ function pose(f) {
 
 // ===== motion (3D steering in a tank) =====
 const inKeep = (x, y, m = 0) => keep && x < keep.r + m && y < keep.t + m;
+const inZone = (x, y, m = 0) => zones.some(z => Math.hypot(x - z.x, y - z.y) < z.r + m);
 function update(f, dt) {
-  let tx, ty, tz;
+  let tx, ty, tz; f.chase = 0;
   const now = performance.now(), lured = !f.hold && (ptr.on || (ptr.hover && now - ptr.hover < 2500));
   if (f.lured && !lured) { f.tt = 0; f.mode = 0; f.mt = rnd(1.5, 3); } // finger lifted: glide off, resume roaming
   f.lured = lured;
   if (f.hold) { tx = f.hold.x; ty = f.hold.y; tz = 1.5; f.mode = 0; f.mt = 1; f.flare = 1; } // tapped: hover in place, facing out
+  else if (food.length && warpT < 0) { // food in the water: go for the nearest pellet
+    let bd = 1e9; for (const p of food) { const d = Math.hypot(p.x - f.x, p.y - f.y); if (d < bd) { bd = d; tx = p.x; ty = p.y; } }
+    tz = 0; f.chase = 1;
+  }
   else if (lured) { // gather round the finger, each on its own slow orbit (separation keeps them apart)
     const a = f.id * 2.1 + now * .0003;
     tx = clamp(ptr.x + Math.cos(a) * 1.1, 1 - TW, TW - 1); ty = clamp(ptr.y + Math.sin(a) * .6, 1 - TH, TH - 1); tz = Math.sin(a * .7) * .8;
@@ -508,15 +516,15 @@ function update(f, dt) {
   } else {
     if ((f.tt -= dt) < 0 || Math.hypot(f.tx - f.x, f.ty - f.y, f.tz - f.z) < 1) {
       f.tx = rnd(-TW, TW) * .8; f.ty = lerp(wy0, TH * .8, Math.random()); f.tz = rnd(-DEPTH, DEPTH) * .9; f.tt = rnd(5, 10);
-      for (let i = 0; i < 12 && inKeep(f.tx, f.ty, 1); i++) { f.tx = rnd(-TW, TW) * .8; f.ty = lerp(wy0, TH * .8, Math.random()); }
+      for (let i = 0; i < 12 && (inKeep(f.tx, f.ty, 1) || inZone(f.tx, f.ty, 1.2)); i++) { f.tx = rnd(-TW, TW) * .8; f.ty = lerp(wy0, TH * .8, Math.random()); }
     }
     tx = f.tx; ty = f.ty; tz = f.tz;
   }
   // burst-and-coast: 2–3 strong tail beats (~0.5 s each), then a decelerating glide
-  if ((f.mt -= dt) < 0) { f.mode ^= 1; f.mt = f.mode ? rnd(2, 3) * .9 : rnd(1.5, 3); }
+  if ((f.mt -= dt) < 0) { f.mode ^= 1; f.mt = f.mode ? rnd(.9, 1.3) : f.chase ? rnd(.5, 1.1) : rnd(2.8, 4.5); if (f.mode) f.stroke = 0; } // one deep stroke, then a long coast
   f.beat = lerp(f.beat, f.mode ? 1 : .15, 1 - Math.pow(.02, dt));
   let dx = tx - f.x, dy = (ty - f.y) * (lured ? 1 : .6), dz = tz - f.z; // tall phone screens: climb/dive freely when called
-  const dl = Math.hypot(dx, dy, dz) || 1, want = f.max * (f.mode ? (lured ? 1.6 : 1.1) : .5) * (.45 + .55 * Math.min(1, dl / 2)), gain = f.mode ? 1.4 : .35;
+  const dl = Math.hypot(dx, dy, dz) || 1, want = f.max * (f.mode ? (lured ? 1.6 : 1.5) : .5) * (.45 + .55 * Math.min(1, dl / 2)), gain = f.mode ? 1.6 : .16;
   let ax = (dx / dl * want - f.vx) * gain, ay = (dy / dl * want - f.vy) * gain, az = (dz / dl * want - f.vz) * gain;
   let sx = ax, sz = az; // what the seek wanted, before we stop it from braking: this still decides which way to turn
   { const hx = Math.cos(f.yaw), hz2 = Math.sin(f.yaw), fw = ax * hx + az * hz2;
@@ -532,10 +540,15 @@ function update(f, dt) {
     if (pt <= pr) ay += Math.min(pt, 2.5) * 5; else ax += Math.min(pr, 2.5) * 5;
     if (f.x < keep.r && f.y < keep.t) f.y += Math.min(pt, 1) * 4 * dt; // already inside: slide out so it's never stuck underneath
   }
+  if (warpT < 0) for (const z of zones) { // swim round the planet and its label, never over them (the warp pulls them in on purpose)
+    const zx = f.x - z.x, zy = f.y - z.y, d = Math.hypot(zx, zy) || .01, R = z.r + f.L * .9;
+    if (d < R + 1) { const s = Math.min(R + 1 - d, 2.5) * 5 / d; ax += zx * s; ay += zy * s; }
+    if (d < R) { f.x += zx / d * (R - d) * 4 * dt; f.y += zy / d * (R - d) * 4 * dt; } // already inside: slide out
+  }
   for (const o of fish) if (o !== f && outFish(o)) { // fish still waiting offscreen don't push
     const ox = f.x - o.x, oy = f.y - o.y, oz = (f.z - o.z) * .08, d = Math.hypot(ox, oy, oz); // depth barely counts: fish never stack on screen
     if (d < 3.6 && d > 0) { const s = (3.6 - d) * 1.5 / d; ax += ox * s; ay += oy * s; az += oz * s; }
-    const minD = (f.L + o.L) * 1.35, dp = Math.hypot(ox, oy) || .01; // screen-plane gap: one fish must never hide behind another, whatever its depth
+    const minD = (f.L + o.L) * 1.9, dp = Math.hypot(ox, oy) || .01; // screen-plane gap: one fish must never hide behind another, whatever its depth
     if (dp < minD) { const c = (minD - dp) / dp * .5; f.x += ox * c; f.y += oy * c; }
   }
   sx += ax - fx; sz += az - fz; // those push the wanted heading too, so fish swing away from walls instead of stalling
@@ -544,13 +557,22 @@ function update(f, dt) {
   f.vx += ax * dt; f.vy += ay * dt; f.vz += az * dt;
   let sp = Math.hypot(f.vx, f.vy, f.vz);
   f.burst = Math.max(0, (f.burst || 0) - dt); // hatch impulse: the betta shoots out of the shell, easing to a cruise
-  const lim = clamp(sp, f.max * .45, f.max * (lured ? 1.65 : 1.35) * (1 + 2.2 * ss(0, 1.4, f.burst)));
+  // speed: steering above only picks the direction. When roaming, each tail stroke pushes the fish forward
+  // (swelling and fading with the sweep) and water drag lets it coast down slowly; one wave carries it a long way
+  let spd = sp;
+  if (!lured && !f.hold) {
+    f.spd ??= sp;
+    if (f.stroke != null && f.stroke < 1) { f.stroke += dt; f.spd += Math.sin(Math.PI * Math.min(1, f.stroke)) * f.max * 1.7 * dt; }
+    f.spd -= f.spd * .42 * dt; spd = f.spd;
+  }
+  const lim = clamp(spd, f.max * .4, f.max * (lured ? 1.65 : 1.6) * (1 + 2.2 * ss(0, 1.4, f.burst)));
+  f.spd = lim;
   f.vx *= lim / sp; f.vy *= lim / sp; f.vz *= lim / sp; sp = lim;
   // a fish goes where its head points: steering only sets a wanted heading, the head turns toward it
   // with limited, eased angular speed (wider, slower arcs when gliding), and velocity follows the head
   let dyaw = Math.atan2(f.vz + sz, f.vx + sx) - f.yaw; // heading wanted ~1 s ahead
   dyaw = Math.atan2(Math.sin(dyaw), Math.cos(dyaw)); // shortest way round
-  const maxT = .14 + .2 * f.beat + (lured ? .5 : 0); // rad/s: ~8°/s gliding, ~20°/s mid-burst, quicker when called
+  const maxT = .14 + .2 * f.beat + (lured ? .5 : 0) + (f.chase ? .35 : 0); // rad/s: ~8°/s gliding, ~20°/s mid-burst, quicker when called
   f.yawRate = lerp(f.yawRate, clamp(dyaw * .6, -maxT, maxT), 1 - Math.pow(.5, dt));
   f.turn = lerp(f.turn || 0, dyaw, 1 - Math.pow(.1, dt)); // how sharp the turn being made is
   // body curve eases in/out over ~3 s (max .3/s) so the bend never snaps; deeper for sharper turns
@@ -564,14 +586,16 @@ function update(f, dt) {
   // can't turn sharply, so brake (pectorals flared) when the path ahead runs into a wall
   const la = lured ? 1 : 2.5, lx = f.x + f.vx * la, ly = f.y + f.vy * la, lz = f.z + f.vz * la;
   if (!lured && !f.entering && (Math.abs(lx) > (TW - .3) * (CAMD + lz) / CAMD || Math.abs(ly) > (TH - .3) * (CAMD + lz) / CAMD || Math.abs(lz) > DEPTH)) {
-    const b = Math.pow(.55, dt); if (sp * b > f.max * .35) { f.vx *= b; f.vy *= b; f.vz *= b; } f.flare = 1;
+    const b = Math.pow(.55, dt); if (sp * b > f.max * .35) { f.vx *= b; f.vy *= b; f.vz *= b; f.spd *= b; } f.flare = 1;
   }
   f.x += f.vx * dt; f.y += f.vy * dt; f.z += f.vz * dt;
+  if (food.length && Math.abs(f.z) < 1.4) { const hx = f.x + Math.cos(f.yaw) * f.L * .45, hy = f.y;
+    for (let i = food.length; i--;) if (Math.hypot(food[i].x - hx, food[i].y - hy) < .42) { crumbs.push({ x: food[i].x, y: food[i].y, t: 0 }); food.splice(i, 1); } }
   { const q = CAMD / (CAMD + f.z), bx = (TW - .5) / q, by = (TH - .6) / q; // hard stop: the whole fish stays in view
     if (f.entering) { if (Math.abs(f.x) < bx * .85) f.entering = 0; } else
     if (Math.abs(f.x) > bx) { f.x = Math.sign(f.x) * bx; f.vx *= .5; } if (Math.abs(f.y) > by) { f.y = Math.sign(f.y) * by; f.vy *= .5; } }
   f.roll = lerp(f.roll, clamp(f.yawRate * .3, -.5, .5), .06); // bank into turns
-  f.ph += dt * (1 + 6 * f.beat); f.ph2 += dt * (.7 + sp * .5); f.dt = dt; f.speed = sp / f.max;
+  f.ph += dt * (.8 + 2.6 * f.beat); // slow, deep beats instead of a flutter f.ph2 += dt * (.7 + sp * .5); f.dt = dt; f.speed = sp / f.max;
   f.idle = clamp(1 - f.speed, 0, 1); f.ph3 += dt * (3 + 2 * f.idle); f.gph += dt * (2.2 + 1.5 * f.beat);
   f.flare = lerp(f.flare, clamp(Math.abs(f.yawRate) * .5 + (f.mode ? 0 : Math.max(0, f.speed - .4)), 0, 1), .1);
 }
@@ -579,8 +603,41 @@ function update(f, dt) {
 // ===== input: a finger (or held/hovering mouse) calls the fish; lifting it lets them go =====
 const ptr = { x: 0, y: 0, on: false, hover: 0 };
 const toWorld = (cx, cy) => [(cx / PX - W / 2) / UNIT, -(cy / PX - H / 2) / UNIT];
+// ===== fish food: a tap scatters a pinch of pellets. They spread a little, then sink with water drag to a slow
+// drift, each wobbling side to side on its own rhythm; fish chase the nearest, uneaten ones fade out at the bottom
+const food = [], crumbs = [];
+function dropFood(cx, cy) {
+  const [x, y] = toWorld(cx, cy);
+  for (let i = 0, n = 4 + (Math.random() * 2 | 0); i < n; i++) {
+    const a = rnd(0, 6.283), s = rnd(.15, .5);
+    food.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s * .6 + .2, ph: rnd(0, 6.3), wob: rnd(.6, 1.2), age: 0 });
+  }
+  if (food.length > 30) food.splice(0, food.length - 30);
+}
+function stepFood(dt) {
+  const drag = Math.exp(-1.8 * dt);
+  for (let i = food.length; i--;) {
+    const p = food[i]; p.age += dt;
+    p.vy -= .5 * dt; p.vx *= drag; p.vy *= drag;                                  // sinks to a slow terminal drift
+    p.x += (p.vx + Math.sin(p.age * p.wob * 2.2 + p.ph) * .16) * dt; p.y += p.vy * dt; // and wobbles as it goes
+    if (p.y < -TH - .8) food.splice(i, 1);
+  }
+  for (let i = crumbs.length; i--;) if ((crumbs[i].t += dt) > .45) crumbs.splice(i, 1);
+}
+function drawFood(t) { // a warm pellet with a soft glow, twinkling; an eaten one bursts into a ring of sparks
+  for (const p of food) {
+    const x = Math.round(p.x * UNIT + W / 2), y = Math.round(-p.y * UNIT + H / 2), tw = .75 + .25 * Math.sin(t * 5 + p.ph), a = Math.min(1, p.age * 4);
+    const R = Math.max(4, Math.round(2.6 / PX * 2)), c = R > 4 ? 2 : 1; // same size on screen whatever the pixel size
+    for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) { const d = Math.hypot(dx, dy); if (d > c && d <= R) { const g = (1 - d / (R + .2)) * .55 * tw * a; addPx(x + dx, y + dy, 255 * g, 140 * g, 55 * g); } }
+    for (let dy = -c + 1; dy <= c; dy++) for (let dx = -c + 1; dx <= c; dx++) setPx(x + dx, y + dy, 255 * a, (dx || dy ? 214 : 240) * a, (dx || dy ? 150 : 200) * a);
+  }
+  for (const c of crumbs) {
+    const x = c.x * UNIT + W / 2, y = -c.y * UNIT + H / 2, r = 2 + c.t * 18, a = 1 - c.t / .45;
+    for (let k = 0; k < 7; k++) { const an = k * .898 + c.t * 4; addPx(Math.round(x + Math.cos(an) * r), Math.round(y + Math.sin(an) * r), 255 * a, 220 * a, 150 * a); }
+  }
+}
 const setPtr = e => { [ptr.x, ptr.y] = toWorld(e.clientX, e.clientY); };
-addEventListener("pointerdown", e => { if (!e.target.closest("a,button,[data-ui]") && !api.onDown?.(e)) { ptr.on = true; setPtr(e); } });
+addEventListener("pointerdown", e => { if (!e.target.closest("a,button,[data-ui]") && !api.onDown?.(e)) dropFood(e.clientX, e.clientY); });
 addEventListener("pointermove", e => { if (ptr.on) setPtr(e); else if (e.pointerType === "mouse") { setPtr(e); ptr.hover = performance.now(); } });
 const release = () => { ptr.on = false; ptr.hover = 0; };
 addEventListener("pointerup", release); addEventListener("pointercancel", release);
@@ -843,6 +900,32 @@ function introTop(t) {
   const k = Math.max(0, 1 - e / .6) ** 2 * 6, z = 1 + .1 * (1 - eInOut(e / 1.8));
   cv.style.transform = z > 1.0005 || k > .1 ? `translate(${(Math.sin(e * 90) * k).toFixed(1)}px, ${(Math.cos(e * 77) * k).toFixed(1)}px) scale(${(z + k * .004).toFixed(4)})` : "";
 }
+// ===== warp: clicking the planet flies you into it =====
+// rings of light ripple out of the planet, the stars stretch into streaks radiating from it, and the whole view
+// accelerates toward it (CSS zoom on the canvas, origin on the planet); index.html flashes and navigates at the end
+let warpT = -1, warp0 = 0, warpC = null; // driven by the wall clock, so it always finishes before index.html navigates
+export function warp() { if (!planetAt) return; food.length = 0; warpT = 0; warp0 = performance.now(); warpC = [planetAt.x / PX, planetAt.y / PX]; cv.style.transformOrigin = `${planetAt.x}px ${planetAt.y}px`; }
+export function unwarp() { warpT = -1; cv.style.transform = ""; }
+function drawWarp(t) {
+  const [cx, cy] = warpC, D = Math.max(W, H);
+  for (const [d0, c] of [[0, [255, 200, 120]], [.16, [255, 150, 80]], [.32, [120, 210, 255]]]) { // ripples
+    const q = t - d0; if (q <= 0) continue;
+    const rr = eOutCubic(q / 1) * D * .7, fade = Math.max(0, 1 - q / 1), th = 2 + q * 5;
+    if (fade > 0) for (let a = 0; a < 6.283; a += .7 / Math.max(rr, 6)) for (let w = 0; w < th; w++) {
+      const x = cx + Math.cos(a) * (rr - w) | 0, y = cy + Math.sin(a) * (rr - w) | 0, g = fade * (1 - w / th);
+      if (g > BAYER[(y & 3) * 4 + (x & 3)] / 40 + .3) addPx(x, y, c[0] * g, c[1] * g, c[2] * g);
+    }
+  }
+  const k = clamp((t - .25) / 1.15, 0, 1), sp = k * k * k;            // streaks: slow to start, then hyperspace
+  if (sp > 0) for (const s of stars) {
+    let dx = s.x - cx, dy = s.y - cy; const dist = Math.hypot(dx, dy) || 1; dx /= dist; dy /= dist;
+    const x0 = s.x + dx * dist * sp * .9, y0 = s.y + dy * dist * sp * .9, L = 2 + dist * sp * .8, [r, g, b] = s.c;
+    for (let i = 0; i < L; i++) { const f = (1 - i / L) * (.5 + s.b); addPx(x0 - dx * i | 0, y0 - dy * i | 0, r * f, g * f, b * f); }
+  }
+  const z = 1 + 2.2 * eInCubic(clamp((t - .3) / 1.2, 0, 1));         // the view falls toward the planet
+  cv.style.transform = `scale(${z.toFixed(4)})`;
+}
+const eInCubic = x => x * x * x;
 let sparks = null;
 let last = 0, lastDraw = 0, raf = 0, clock = 0, work = 8, workN = 0, shown = false;
 function frame(ms) {
@@ -855,6 +938,7 @@ function frame(ms) {
   TIME.value = ms / 1000;
   if (it < END) { it += rdt * IN; if (!hatched && it >= CRACK) hatch(); if (!launched && it >= SWIM) launch(); if (it >= END) document.documentElement.classList.remove("intro"); }
   const fk = hatched ? 1 : 0; // fish light comes on with the hatch
+  stepFood(dt);
   for (const f of fish) { f.group.visible = outFish(f); if (outFish(f)) { update(f, dt); pose(f); } }
   renderer.render(scene, camera);
   fctx.clearRect(0, 0, W, H); fctx.imageSmoothingQuality = "high"; fctx.drawImage(glc, 0, 0, W, H);
@@ -893,6 +977,8 @@ function frame(ms) {
     const p = PAL[LUT[(clamp(r + o, 0, 255) >> 3) << 10 | (clamp(g + o, 0, 255) >> 3) << 5 | (clamp(b + o, 0, 255) >> 3)]];
     buf[i] = p[0]; buf[i + 1] = p[1]; buf[i + 2] = p[2];
   }
+  if (warpT >= 0) { warpT = (performance.now() - warp0) / 1000; drawWarp(warpT); }
+  drawFood(clock);
   introTop(it); if (it > SWIM + 2) api.onTop?.(addPx, clock, W, H, mulPx, setPx); // labels wait for the fish to settle
   ctx.putImageData(img, 0, 0);
   api.onFrame?.(dt, clock);
