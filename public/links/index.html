@@ -65,10 +65,15 @@
 
   /* each fish's tag: real text hanging under it on a short spring */
   a.ftag { position: fixed; z-index: 4; left: 0; top: 0; will-change: transform; visibility: hidden; text-decoration: none; white-space: nowrap;
-    padding: 5px 8px; font: 600 11px/1 var(--mono); letter-spacing: .16em; text-transform: uppercase; color: var(--cream);
-    background: rgba(3,4,8,.55); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); border-bottom: 2px solid var(--tag);
-    text-shadow: 0 1px 2px #000, 0 0 10px var(--tag); }
-  a.ftag:hover { background: rgba(3,4,8,.8); }
+    padding: 8px 12px; font: 700 13.5px/1 var(--disp); letter-spacing: .18em; text-transform: uppercase; color: #fff8ea;
+    text-shadow: 0 0 1px #fff, 0 0 7px var(--tag), 0 0 18px var(--tag), 0 1px 3px rgba(3,4,8,.9); transition: letter-spacing .4s ease, color .4s ease; }
+  a.ftag::before { content: ""; position: absolute; z-index: -1; inset: -16px -28px; pointer-events: none;
+    background: radial-gradient(closest-side, rgba(3,4,8,.88), rgba(3,4,8,.62) 55%, rgba(3,4,8,0)); }
+  a.ftag:hover, a.ftag:focus-visible { letter-spacing: .24em; color: #fff; }
+  /* a faint line of light from the fish to its label, like a constellation chart */
+  i.thread { position: fixed; z-index: 3; left: 0; top: 0; height: 1px; transform-origin: 0 50%; pointer-events: none; visibility: hidden;
+    background: linear-gradient(90deg, var(--tag), rgba(255,248,234,.28) 70%, rgba(255,248,234,0)); filter: drop-shadow(0 0 3px var(--tag)); }
+  i.thread::before { content: ""; position: absolute; left: -2px; top: -2px; width: 5px; height: 5px; border-radius: 50%; background: #fff8ea; box-shadow: 0 0 6px 1px var(--tag); }
   a.ftag:focus-visible { outline: 2px solid var(--cream); outline-offset: 4px; }
 
   /* ring that marks the fish you stopped */
@@ -97,17 +102,19 @@
 
   /* the planet is the website */
   a.planet { position: fixed; z-index: 4; border-radius: 50%; text-decoration: none; }
-  a.planet .ring { position: absolute; inset: -16px; border-radius: 50%; border: 2px dashed rgba(255,190,60,.45); animation: orbit 40s linear infinite; }
+  a.planet .ring { position: absolute; inset: -16px; border-radius: 50%; border: 1px solid rgba(255,200,120,.28); box-shadow: 0 0 14px rgba(255,150,60,.18), inset 0 0 14px rgba(255,150,60,.12); animation: orbit 40s linear infinite; }
   a.planet .ring::after { content: ""; position: absolute; top: 50%; left: -5px; width: 8px; height: 8px; margin-top: -4px; background: var(--cream);
     box-shadow: 0 0 10px #fff, 0 0 18px rgba(255,190,60,.9); } /* little moon */
-  a.planet span { position: absolute; top: 50%; right: calc(100% + 24px); transform: translateY(-50%); white-space: nowrap; text-align: right;
-    padding: 7px 9px; background: rgba(3,4,8,.62); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
-    font: 600 11px/1.2 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--yellow); text-shadow: 0 0 10px rgba(255,190,60,.55), 0 1px 2px #000; }
-  a.planet span em { display: block; margin-top: 3px; font: 400 12px var(--mono); font-style: normal; letter-spacing: 0; text-transform: none; color: rgba(255,244,220,.65); text-shadow: 0 1px 2px #000; }
+  a.planet span { position: absolute; top: 50%; right: calc(100% + 26px); transform: translateY(-50%); white-space: nowrap; text-align: right;
+    font: 700 13.5px/1 var(--disp); letter-spacing: .18em; text-transform: uppercase; color: #fff8ea;
+    text-shadow: 0 0 1px #fff, 0 0 7px rgba(255,170,70,.8), 0 0 18px rgba(255,140,50,.6), 0 1px 3px rgba(3,4,8,.9); transition: letter-spacing .4s ease; }
+  a.planet span::before { content: ""; position: absolute; z-index: -1; inset: -16px -24px; background: radial-gradient(closest-side, rgba(3,4,8,.88), rgba(3,4,8,.62) 55%, rgba(3,4,8,0)); }
+  a.planet span em { display: block; margin-top: 7px; font: 500 12.5px var(--mono); font-style: normal; letter-spacing: .04em; text-transform: none; color: rgba(255,240,215,.7); text-shadow: 0 1px 3px rgba(3,4,8,.9); }
+  a.planet:hover span, a.planet:focus-visible span { letter-spacing: .24em; }
   a.planet span.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); padding: 0; }
   a.planet::after { content: ""; position: absolute; left: -10px; right: -10px; top: -10px; bottom: -34px; } /* tap area reaches the label */
   a.planet.left span { right: auto; left: calc(100% + 24px); text-align: left; }
-  a.planet:hover .ring, a.planet:focus-visible .ring { border-style: solid; border-color: var(--yellow); box-shadow: 0 0 24px rgba(255,190,60,.45); }
+  a.planet:hover .ring, a.planet:focus-visible .ring { border-color: rgba(255,210,140,.7); box-shadow: 0 0 24px rgba(255,170,70,.45), inset 0 0 18px rgba(255,150,60,.2); }
   a.planet:focus-visible { outline: none; }
   @keyframes orbit { to { transform: rotate(1turn); } }
   @media (prefers-reduced-motion: reduce) { a.planet .ring, .halo, .bubble.on { animation: none; } }
@@ -157,14 +164,14 @@ const setLink = (a, url) => { a.href = url; if (url.startsWith("mailto:")) { a.r
 
 const tags = CREW.map(({ k, who }) => {
   const l = LINKS[k], a = document.createElement("a");
-  a.className = "ftag fade"; a.setAttribute("data-ui", ""); a.textContent = l.label; a.style.setProperty("--tag", `rgb(${CREW.find(c => c.k === k).col})`);
+  a.className = "ftag fade"; a.setAttribute("data-ui", ""); a.textContent = l.label; const col = `rgba(${CREW.find(c => c.k === k).col},.75)`, th = document.createElement("i"); th.className = "thread fade"; a.style.setProperty("--tag", col); th.style.setProperty("--tag", col);
   a.setAttribute("aria-label", `${l.label}, ${l.note} (the ${who} has it)`); setLink(a, l.url);
-  document.body.append(a);
-  return { a, x: 0, y: 0, vx: 0, vy: 0, ax: 0, ay: 0, depth: 0, init: false };
+  document.body.append(th, a);
+  return { a, th, x: 0, y: 0, vx: 0, vy: 0, ax: 0, ay: 0, depth: 0, init: false };
 });
 
 const pl = document.createElement("a"); pl.className = "planet fade"; setLink(pl, LINKS.site.url);
-pl.innerHTML = `<i class="ring"></i><span>Website ↗<em>${LINKS.site.note}</em></span>`; pl.setAttribute("aria-label", "Website, " + LINKS.site.note);
+pl.innerHTML = `<i class="ring"></i><span>Website<em>${LINKS.site.note} ↗</em></span>`; pl.setAttribute("aria-label", "Website, " + LINKS.site.note);
 document.body.append(pl);
 function placePlanet() { const p = planet(); if (!p) return; Object.assign(pl.style, { left: p.x - p.r + "px", top: p.y - p.r + "px", width: 2 * p.r + "px", height: 2 * p.r + "px" }); pl.classList.toggle("left", p.x < innerWidth / 2); }
 
@@ -203,15 +210,17 @@ api.onFrame = dt => {
   const fish = getFish();
   fish.forEach((f, i) => {
     const t = tags[i], tail = fishPoint(f, .55); // hangs under the middle of the body
-    if (!t.init) { t.x = tail[0]; t.y = tail[1] + LEN; t.init = true; t.a.style.visibility = "visible"; }
+    if (!t.init) { t.x = tail[0]; t.y = tail[1] + LEN; t.init = true; t.a.style.visibility = t.th.style.visibility = "visible"; }
     // pendulum: gravity + spring toward hanging under the knot, damped; the string can't stretch
     t.vx += ((tail[0] - t.x) * 6 - t.vx * 2.6) * dt; t.vy += ((tail[1] + LEN - t.y) * 6 - t.vy * 2.6 + 220) * dt;
     t.x += t.vx * dt; t.y += t.vy * dt;
     let dx = t.x - tail[0], dy = t.y - tail[1], d = Math.hypot(dx, dy) || 1;
     if (d > LEN) { t.x = tail[0] + dx * LEN / d; t.y = tail[1] + dy * LEN / d; const vr = (t.vx * dx + t.vy * dy) / d; if (vr > 0) { t.vx -= vr * dx / d; t.vy -= vr * dy / d; } dx = t.x - tail[0]; dy = t.y - tail[1]; d = LEN; }
     t.ax = tail[0]; t.ay = tail[1]; t.depth = Math.min(1, Math.max(0, (f.z + 3.5) / 7));
-    t.w ||= t.a.offsetWidth;
+    t.w = t.a.offsetWidth; // re-read: the display font may land after the first frame
     t.a.style.transform = `translate(${(t.x - t.w / 2).toFixed(1)}px, ${t.y.toFixed(1)}px)`;
+    const tx = t.x - tail[0], ty = t.y + 4 - tail[1]; // thread: knot on the fish -> top of the label
+    t.th.style.width = Math.hypot(tx, ty).toFixed(1) + "px"; t.th.style.transform = `translate(${tail[0].toFixed(1)}px, ${tail[1].toFixed(1)}px) rotate(${Math.atan2(ty, tx)}rad)`;
     if (held === i) {
       const head = fishPoint(f, .15), mid = fishPoint(f, .5), tl = fishPoint(f, 1), r = Math.max(44, Math.hypot(head[0] - tl[0], head[1] - tl[1]) * .7);
       Object.assign(halo.style, { width: 2 * r + "px", height: 2 * r + "px", left: mid[0] - r + "px", top: mid[1] - r + "px" });
