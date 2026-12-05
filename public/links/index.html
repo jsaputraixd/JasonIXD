@@ -9,10 +9,10 @@
 <meta name="theme-color" content="#030408">
 <script>document.documentElement.classList.add("js"); setTimeout(() => document.documentElement.classList.add("ready"), 6000);</script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Pixelify+Sans:wght@600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
   :root { --ink:#030408; --orange:#e8621f; --red:#aa281c; --yellow:#ffbe3c; --cream:#fff4dc; --amber:#ff9a4a;
-    --mono: "IBM Plex Mono", ui-monospace, monospace; --disp: "Pixelify Sans", "IBM Plex Mono", monospace; }
+    --mono: "IBM Plex Mono", ui-monospace, monospace; --disp: "Cinzel Decorative", Georgia, serif; }
   * { box-sizing: border-box; margin: 0; }
   html, body { height: 100%; background: var(--ink); color: var(--cream); overflow: hidden; }
   body { font-family: var(--mono); overscroll-behavior: none; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
@@ -20,42 +20,55 @@
   .js canvas#tank, .js .fade { opacity: 0; transition: opacity 1.2s ease; }
   .ready canvas#tank, .ready .fade { opacity: 1; }
   .intro canvas#tank { opacity: 1; transition: none; } .intro .listbtn, .intro a.planet { opacity: 0; } .listbtn, a.planet { transition: opacity 1.2s ease; }
-  .intro.ready .credits h1 { animation: type .7s steps(7) both; } @keyframes type { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+  .intro.ready .credits h1 { animation: type .9s cubic-bezier(.2,.7,.2,1) both; } @keyframes type { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
   a { color: inherit; }
   :focus-visible { outline: 2px solid var(--cream); outline-offset: 3px; }
 
   /* the plain list: screen readers, keyboards, people in a hurry */
-  .listbtn { position: fixed; z-index: 20; bottom: max(14px, env(safe-area-inset-bottom)); right: max(14px, env(safe-area-inset-right));
-    font: 600 11px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--cream); background: rgba(3,4,8,.6);
-    border: 2px solid rgba(255,244,220,.35); padding: 8px 10px; min-height: 40px; cursor: pointer; }
-  .listbtn:hover { border-color: var(--yellow); color: var(--yellow); }
-  dialog.list { margin: auto; width: min(340px, 92vw); background: #070a12; color: var(--cream); border: 2px solid var(--orange);
-    box-shadow: 6px 6px 0 var(--red); padding: 20px; }
-  dialog.list::backdrop { background: rgba(3,4,8,.7); backdrop-filter: blur(3px); }
-  .list-h { font: 700 22px/1 var(--disp); color: var(--yellow); margin-bottom: 14px; }
-  .list-h span { font: 400 13px var(--mono); color: var(--cream); opacity: .7; }
+  /* the plain list: screen readers, keyboards, people in a hurry. Sits on the name's bottom line, same voice. */
+  .listbtn { position: fixed; z-index: 20; right: max(26px, env(safe-area-inset-right)); bottom: calc(max(26px, env(safe-area-inset-bottom)) - 22px); /* text sits on the motto's baseline */
+    padding: 14px 0; min-height: 40px; border: 0; background: none; cursor: pointer; font: 700 12px/1 var(--disp); letter-spacing: .2em; text-transform: uppercase;
+    color: #fff8ea; text-shadow: 0 0 2px rgba(3,4,8,.9), 0 0 10px rgba(3,4,8,.85), 0 0 12px rgba(255,170,70,.5); transition: letter-spacing .4s ease, opacity 1.2s ease; }
+  .listbtn::after { content: ""; display: block; height: 1px; margin-top: 7px; background: linear-gradient(90deg, transparent, rgba(255,190,110,.7), transparent); }
+  .listbtn:hover, .listbtn:focus-visible { letter-spacing: .26em; outline: none; }
+  /* phones: no room beside the name, so it becomes the last line of the name's column */
+  @media (max-width: 560px) {
+    .listbtn { right: auto; left: max(26px, env(safe-area-inset-left)); }
+    .listbtn::after { background: linear-gradient(90deg, rgba(255,190,110,.7), transparent); }
+    html .credits { bottom: calc(max(26px, env(safe-area-inset-bottom)) + 30px); }
+  }
+  /* the list itself: dark glass, the card's name on top, hairlines of light between links */
+  dialog.list { margin: auto; width: min(360px, 90vw); padding: 34px 30px 26px; color: var(--cream); text-align: center; border: 0; border-radius: 28px;
+    background: radial-gradient(120% 90% at 50% 0%, rgba(40,18,24,.92), rgba(6,8,16,.94) 60%); box-shadow: 0 0 60px rgba(255,120,50,.14), inset 0 0 0 1px rgba(255,210,150,.12); }
+  dialog.list[open] { animation: rise .45s cubic-bezier(.2,.7,.2,1); }
+  dialog.list::backdrop { background: rgba(3,4,8,.55); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+  .list-h { font: 700 24px/1.05 var(--disp); letter-spacing: .03em; color: #fff8ea; text-shadow: 0 0 14px rgba(255,150,60,.5); margin-bottom: 22px; }
+  .list-h span { display: block; margin-top: 10px; font: 400 13px var(--mono); letter-spacing: 0; color: rgba(255,240,215,.62); text-shadow: none; }
   dialog.list ul { list-style: none; padding: 0; }
-  dialog.list a { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 48px; text-decoration: none;
-    font: 600 14px var(--mono); letter-spacing: .12em; text-transform: uppercase; border-top: 2px dashed rgba(255,190,60,.25); }
-  dialog.list a small { font: 400 13px var(--mono); letter-spacing: 0; text-transform: none; opacity: .55; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  dialog.list a:hover { color: var(--yellow); }
-  dialog.list form button { margin-top: 14px; width: 100%; min-height: 44px; font: 600 12px var(--mono); letter-spacing: .12em; text-transform: uppercase;
-    background: none; color: var(--cream); border: 2px solid rgba(255,244,220,.3); cursor: pointer; }
+  dialog.list li + li { background: linear-gradient(90deg, transparent, rgba(255,190,110,.35), transparent) top / 100% 1px no-repeat; }
+  dialog.list a { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px 0; min-height: 48px; text-decoration: none;
+    font: 700 13px/1 var(--disp); letter-spacing: .2em; text-transform: uppercase; color: #fff8ea; transition: letter-spacing .4s ease; }
+  dialog.list a small { font: 400 12.5px var(--mono); letter-spacing: .02em; text-transform: none; color: rgba(255,240,215,.55); }
+  dialog.list a:hover, dialog.list a:focus-visible { letter-spacing: .26em; text-shadow: 0 0 10px rgba(255,170,70,.6); outline: none; }
+  dialog.list form button { margin-top: 18px; padding: 12px 18px; min-height: 44px; border: 0; background: none; cursor: pointer;
+    font: 500 12px var(--mono); letter-spacing: .06em; color: rgba(255,240,215,.55); }
+  dialog.list form button:hover { color: #fff8ea; }
   @media (prefers-reduced-motion: reduce) { .js canvas#tank, .js .fade { transition: none; } }
 
-  /* credits, bottom left: sits in a soft pool of dark so comets and dither never run through the letters */
-  .credits { position: fixed; z-index: 2; left: max(22px, env(safe-area-inset-left)); bottom: max(22px, env(safe-area-inset-bottom)); pointer-events: none; }
-  .credits::before { content: ""; position: absolute; z-index: -1; inset: -70px -110px -60px -80px;
-    background: radial-gradient(closest-side, rgba(3,4,8,.86), rgba(3,4,8,.6) 55%, rgba(3,4,8,0));
-    -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
-    -webkit-mask-image: radial-gradient(closest-side, #000 50%, transparent); mask-image: radial-gradient(closest-side, #000 50%, transparent); }
-  .credits small { display: block; margin-bottom: 10px; font: 600 11px/1 var(--mono); letter-spacing: .18em; color: var(--amber); }
-  .credits small i, .credits .motto i { font-style: normal; color: rgba(255,244,220,.35); }
-  .credits h1 { font: 700 clamp(46px, 9vw, 96px)/.88 var(--disp); color: var(--yellow); letter-spacing: .01em;
-    text-shadow: 3px 3px 0 var(--red), 0 0 22px rgba(255,190,60,.22); }
-  .credits p { margin-top: 14px; font: 500 15px/1.3 var(--mono); color: var(--cream); }
-  .credits .motto { margin-top: 6px; font: 600 11px/1 var(--mono); letter-spacing: .3em; color: var(--amber); }
-  @media (max-width: 560px) { .credits { bottom: max(74px, calc(env(safe-area-inset-bottom) + 60px)); } } /* clear of the list button */
+  /* credits, bottom left: centred in its own soft pool of dark (and a light blur) so comets and dither never run through the letters */
+  .credits { position: fixed; z-index: 2; left: max(26px, env(safe-area-inset-left)); bottom: max(26px, env(safe-area-inset-bottom)); pointer-events: none; }
+  /* the corner the name lives in falls into shadow, like a film title card: anchored to the corner, fading up and in */
+  .scrim { position: fixed; z-index: 1; left: 0; bottom: 0; width: min(820px, 70vw); height: min(560px, 62vh); pointer-events: none;
+    background: radial-gradient(ellipse 100% 100% at 0% 100%, rgba(3,4,8,.9) 0%, rgba(3,4,8,.78) 32%, rgba(3,4,8,.45) 58%, rgba(3,4,8,0) 82%); }
+  @media (max-width: 560px) { .scrim { width: 100vw; height: 48vh; background: linear-gradient(to top, rgba(3,4,8,.92) 0%, rgba(3,4,8,.75) 40%, rgba(3,4,8,0) 100%); } }
+  /* and each line carries a faint dark halo that follows its own letterforms, for when a bright fish swims behind it */
+  .credits h1, .credits p, .listbtn { text-shadow: 0 0 2px rgba(3,4,8,.9), 0 0 10px rgba(3,4,8,.85), 0 0 22px rgba(3,4,8,.6); }
+  .credits .motto i { font-style: normal; color: rgba(255,244,220,.35); }
+  /* the card's name: inscriptional capitals, lit warm by the egg */
+  .credits h1 { font: 700 clamp(34px, 6.2vw, 72px)/1.04 var(--disp); color: var(--cream); letter-spacing: .02em;
+    text-shadow: 0 0 2px rgba(3,4,8,.9), 0 0 12px rgba(3,4,8,.8), 0 0 18px rgba(255,150,60,.5), 0 0 46px rgba(255,100,40,.28); }
+  .credits p { margin-top: 12px; font: 400 15px/1.35 var(--mono); color: rgba(255,240,215,.78); }
+  .credits .motto { margin-top: 8px; font: 500 11px/1 var(--mono); letter-spacing: .24em; color: rgba(255,170,90,.85); }
   .hint { position: fixed; z-index: 2; left: max(22px, env(safe-area-inset-left)); top: max(22px, env(safe-area-inset-top)); pointer-events: none; white-space: nowrap;
     font: 600 10px/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: rgba(255,244,220,.8); padding: 8px 10px; background: rgba(3,4,8,.6);
     border: 1px solid rgba(255,244,220,.18); transition: opacity .6s ease; }
@@ -63,70 +76,98 @@
   .hint.gone { opacity: 0; }
 
 
-  /* tags are drawn in the tank's pixels; this is just the invisible, focusable hit box on top */
-  a.ftag { position: fixed; z-index: 4; left: 0; top: 0; will-change: transform; color: transparent; font-size: 1px; visibility: hidden; }
+  /* each fish's tag: real text hanging under it on a short spring */
+  a.ftag { position: fixed; z-index: 4; left: 0; top: 0; will-change: transform; visibility: hidden; text-decoration: none; white-space: nowrap;
+    padding: 8px 12px; font: 700 13.5px/1 var(--disp); letter-spacing: .18em; text-transform: uppercase; color: #fff8ea;
+    text-shadow: 0 0 1px #fff, 0 0 7px var(--tag), 0 0 18px var(--tag), 0 1px 3px rgba(3,4,8,.9); transition: letter-spacing .4s ease, color .4s ease; }
+  a.ftag::before { content: ""; position: absolute; z-index: -1; inset: -16px -28px; pointer-events: none;
+    background: radial-gradient(closest-side, rgba(3,4,8,.88), rgba(3,4,8,.62) 55%, rgba(3,4,8,0)); }
+  a.ftag:hover, a.ftag:focus-visible { letter-spacing: .24em; color: #fff; }
+  /* a faint line of light from the fish to its label, like a constellation chart */
+  i.thread { position: fixed; z-index: 3; left: 0; top: 0; height: 1px; transform-origin: 0 50%; pointer-events: none; visibility: hidden;
+    background: linear-gradient(90deg, var(--tag), rgba(255,248,234,.28) 70%, rgba(255,248,234,0)); filter: drop-shadow(0 0 3px var(--tag)); }
+  i.thread::before { content: ""; position: absolute; left: -2px; top: -2px; width: 5px; height: 5px; border-radius: 50%; background: #fff8ea; box-shadow: 0 0 6px 1px var(--tag); }
   a.ftag:focus-visible { outline: 2px solid var(--cream); outline-offset: 4px; }
 
   /* ring that marks the fish you stopped */
-  .halo { position: fixed; z-index: 3; left: 0; top: 0; border-radius: 50%; border: 2px dashed rgba(255,190,60,.7); pointer-events: none;
-    opacity: 0; transition: opacity .25s ease; animation: orbit 14s linear infinite; }
+  .halo { position: fixed; z-index: 3; left: 0; top: 0; border-radius: 50%; pointer-events: none; opacity: 0; transition: opacity .5s ease;
+    border: 1px solid rgba(255,210,140,.32); box-shadow: 0 0 18px rgba(255,160,70,.22), inset 0 0 18px rgba(255,160,70,.14); }
   .halo.on { opacity: 1; }
 
-  /* bubble when a fish is tapped */
-  .bubble { position: fixed; z-index: 6; left: 0; top: 0; width: 230px; padding: 12px 14px 14px; background: rgba(6,9,18,.94); border: 2px solid var(--yellow);
-    box-shadow: 4px 4px 0 var(--red), 0 0 34px rgba(255,190,60,.28); visibility: hidden; pointer-events: none; }
-  .bubble.on { visibility: visible; pointer-events: auto; animation: pop .22s steps(4); }
-  @keyframes pop { from { clip-path: inset(40% 30% 40% 30%); } to { clip-path: inset(-20px -20px -20px -20px); } }
-  .bubble .tip { position: absolute; bottom: -9px; width: 14px; height: 14px; margin-left: -7px; background: rgba(6,9,18,.94);
-    border: solid var(--yellow); border-width: 0 2px 2px 0; transform: rotate(45deg); }
-  .bubble.below .tip { bottom: auto; top: -9px; transform: rotate(-135deg); }
-  .bubble small { display: block; padding-right: 28px; font: 600 10px/1.2 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--amber); }
-  .bubble strong { display: block; font: 700 22px/1.1 var(--disp); margin: 6px 0 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .bubble p { font: 400 13px/1.45 var(--mono); color: rgba(255,244,220,.72); margin-bottom: 14px; }
-  .bubble a { display: flex; justify-content: space-between; align-items: center; min-height: 44px; padding: 0 12px; text-decoration: none;
-    font: 600 12px var(--mono); letter-spacing: .14em; text-transform: uppercase; background: var(--yellow); color: var(--ink); box-shadow: 3px 3px 0 var(--orange); }
-  .bubble a:hover { transform: translate(-1px,-1px); box-shadow: 4px 4px 0 var(--orange); }
-  .bubble a:active { transform: translate(3px,3px); box-shadow: 0 0 0 var(--orange); }
-  .bubble button { position: absolute; top: 2px; right: 2px; width: 36px; height: 36px; border: 0; background: none; color: rgba(255,244,220,.6);
-    font: 600 13px var(--mono); cursor: pointer; }
-  .bubble button:hover { color: var(--yellow); }
+  /* focus: tapping a fish pulls it into focus; the tank, the other fish and their labels fall soft behind it */
+  .focus { position: fixed; inset: 0; z-index: 3; pointer-events: none; opacity: 0; transition: opacity .55s cubic-bezier(.2,.7,.2,1);
+    -webkit-backdrop-filter: blur(7px) brightness(.72) saturate(.85); backdrop-filter: blur(7px) brightness(.72) saturate(.85);
+    -webkit-mask-image: radial-gradient(circle var(--r, 80px) at var(--x, 50%) var(--y, 50%), transparent 62%, #000 100%);
+            mask-image: radial-gradient(circle var(--r, 80px) at var(--x, 50%) var(--y, 50%), transparent 62%, #000 100%); }
+  .focused .focus { opacity: 1; }
+  a.ftag, i.thread, a.planet span, .credits, .hint { transition: opacity .55s ease, filter .55s ease; }
+  .focused a.ftag:not(.held), .focused i.thread:not(.held), .focused a.planet span, .focused .credits { opacity: .25; filter: blur(2px); }
+  .focused a.ftag.held { opacity: 0; } /* its window says it now */
+  @media (prefers-reduced-motion: reduce) { .focus, a.ftag, i.thread, a.planet span, .credits { transition: none; } }
+
+  /* a tapped fish: three quiet lines floating on a pool of dark, no box */
+  .bubble { position: fixed; z-index: 6; left: 0; top: 0; width: 230px; padding: 14px 16px; text-align: center; visibility: hidden; pointer-events: none; opacity: 0; }
+  .bubble::before { content: ""; position: absolute; z-index: -1; inset: -26px -34px; pointer-events: none;
+    background: radial-gradient(closest-side, rgba(3,4,8,.9), rgba(3,4,8,.66) 55%, rgba(3,4,8,0)); }
+  .bubble.on { visibility: visible; pointer-events: auto; animation: rise .45s cubic-bezier(.2,.7,.2,1) forwards; }
+  @keyframes rise { from { opacity: 0; filter: blur(6px); } to { opacity: 1; filter: blur(0); } }
+  .bubble small { display: block; font: 500 11px/1 var(--mono); letter-spacing: .2em; text-transform: uppercase; color: rgba(255,240,215,.6); }
+  .bubble strong { display: block; margin: 10px 0 12px; font: 700 18px/1.15 var(--disp); letter-spacing: .04em; color: #fff8ea;
+    text-shadow: 0 0 8px var(--tag), 0 0 22px var(--tag); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bubble a { display: inline-block; padding: 10px 4px 6px; min-height: 40px; text-decoration: none; font: 700 12px/1 var(--disp); letter-spacing: .22em;
+    text-transform: uppercase; color: #fff8ea; text-shadow: 0 0 8px var(--tag); background: linear-gradient(90deg, transparent, var(--tag), transparent) bottom / 100% 1px no-repeat;
+    transition: letter-spacing .4s ease; }
+  .bubble a:hover, .bubble a:focus-visible { letter-spacing: .3em; }
+  .bubble button { position: absolute; top: -6px; right: -6px; width: 36px; height: 36px; border: 0; background: none; color: rgba(255,240,215,.4); font: 400 12px var(--mono); cursor: pointer; }
+  .bubble button:hover { color: #fff8ea; }
 
   /* the planet is the website */
   a.planet { position: fixed; z-index: 4; border-radius: 50%; text-decoration: none; }
-  a.planet .ring { position: absolute; inset: -16px; border-radius: 50%; border: 2px dashed rgba(255,190,60,.45); animation: orbit 40s linear infinite; }
+  a.planet .ring { position: absolute; inset: -16px; border-radius: 50%; border: 1px solid rgba(255,200,120,.28); box-shadow: 0 0 14px rgba(255,150,60,.18), inset 0 0 14px rgba(255,150,60,.12); animation: orbit 40s linear infinite; }
   a.planet .ring::after { content: ""; position: absolute; top: 50%; left: -5px; width: 8px; height: 8px; margin-top: -4px; background: var(--cream);
     box-shadow: 0 0 10px #fff, 0 0 18px rgba(255,190,60,.9); } /* little moon */
-  a.planet span { position: absolute; top: 50%; right: calc(100% + 24px); transform: translateY(-50%); white-space: nowrap; text-align: right;
-    padding: 7px 9px; background: rgba(3,4,8,.62); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
-    font: 600 11px/1.2 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--yellow); text-shadow: 0 0 10px rgba(255,190,60,.55), 0 1px 2px #000; }
-  a.planet span em { display: block; margin-top: 3px; font: 400 12px var(--mono); font-style: normal; letter-spacing: 0; text-transform: none; color: rgba(255,244,220,.65); text-shadow: 0 1px 2px #000; }
+  a.planet span { position: absolute; top: 50%; right: calc(100% + 26px); transform: translateY(-50%); white-space: nowrap; text-align: right;
+    font: 700 13.5px/1 var(--disp); letter-spacing: .18em; text-transform: uppercase; color: #fff8ea;
+    text-shadow: 0 0 1px #fff, 0 0 7px rgba(255,170,70,.8), 0 0 18px rgba(255,140,50,.6), 0 1px 3px rgba(3,4,8,.9); transition: letter-spacing .4s ease; }
+  a.planet span::before { content: ""; position: absolute; z-index: -1; inset: -16px -24px; background: radial-gradient(closest-side, rgba(3,4,8,.88), rgba(3,4,8,.62) 55%, rgba(3,4,8,0)); }
+  a.planet span em { display: block; margin-top: 7px; font: 500 12.5px var(--mono); font-style: normal; letter-spacing: .04em; text-transform: none; color: rgba(255,240,215,.7); text-shadow: 0 1px 3px rgba(3,4,8,.9); }
+  a.planet:hover span, a.planet:focus-visible span { letter-spacing: .24em; }
   a.planet span.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); padding: 0; }
   a.planet::after { content: ""; position: absolute; left: -10px; right: -10px; top: -10px; bottom: -34px; } /* tap area reaches the label */
   a.planet.left span { right: auto; left: calc(100% + 24px); text-align: left; }
-  a.planet:hover .ring, a.planet:focus-visible .ring { border-style: solid; border-color: var(--yellow); box-shadow: 0 0 24px rgba(255,190,60,.45); }
+  a.planet:hover .ring, a.planet:focus-visible .ring { border-color: rgba(255,210,140,.7); box-shadow: 0 0 24px rgba(255,170,70,.45), inset 0 0 18px rgba(255,150,60,.2); }
   a.planet:focus-visible { outline: none; }
+  /* at rest the planet breathes a warm glow so it reads as the thing to press */
+  a.planet::before { content: ""; position: absolute; inset: -30%; border-radius: 50%; pointer-events: none;
+    background: radial-gradient(closest-side, rgba(255,160,70,.28), rgba(255,120,50,.1) 60%, transparent); animation: breathe 4.5s ease-in-out infinite; }
+  @keyframes breathe { 0%, 100% { opacity: .55; transform: scale(.94); } 50% { opacity: 1; transform: scale(1.06); } }
+  a.planet .ring { transition: inset .5s cubic-bezier(.2,.7,.2,1), border-color .4s ease, box-shadow .4s ease; }
+  a.planet:hover .ring, a.planet:focus-visible .ring { inset: -9px; animation-duration: 9s; }
+  a.planet:hover .ring::after, a.planet:focus-visible .ring::after { box-shadow: 0 0 12px #fff, 0 0 26px rgba(255,190,60,1); }
+  /* the pull: light floods out of the planet, then the site opens */
+  .warp { position: fixed; inset: 0; z-index: 30; pointer-events: none; opacity: 0;
+    background: radial-gradient(circle at var(--x) var(--y), #fff 0, #fff8ea 30%, #ffd9a0 70%, #ffb070); }
+  .warping .warp { opacity: 1; transition: opacity .3s cubic-bezier(.5,0,.8,.4) 1.2s; }
+  /* the page's own UI steps aside so the jump owns the screen */
+  .warping a.ftag, .warping i.thread, .warping a.planet, .warping .credits, .warping .hint, .warping .listbtn, .warping .bubble { opacity: 0 !important; transition: opacity .3s ease !important; }
   @keyframes orbit { to { transform: rotate(1turn); } }
-  @media (prefers-reduced-motion: reduce) { a.planet .ring, .halo, .bubble.on { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { a.planet .ring, a.planet::before, .bubble.on { animation: none; } .bubble.on { opacity: 1; } }
 </style>
 </head>
 <body>
 <canvas id="tank" aria-hidden="true"></canvas>
+<div class="scrim fade" aria-hidden="true"></div>
 <div class="credits fade">
-  <small>No.001 <i>·</i> SF <i>//</i> Bali</small>
   <h1>Jason<br>Saputra</h1>
-  <p>Product &amp; Interaction Designer</p>
+  <p>Product &amp; interaction designer</p>
   <p class="motto">DREAM <i>·</i> THINK <i>·</i> BUILD</p>
 </div>
-<div class="hint fade"><i>tap</i> a fish · they don't bite</div>
+<div class="hint fade"><i>tap</i> a fish · <i>tap</i> the water to feed them</div>
+<div class="focus" aria-hidden="true"></div>
 <div class="halo" aria-hidden="true"></div>
-<div class="bubble" role="dialog" aria-live="polite"><span class="tip"></span><button aria-label="Close" data-ui>✕</button><small></small><strong></strong><p></p><a><span></span><i aria-hidden="true">↗</i></a></div>
+<div class="bubble" role="dialog" aria-live="polite"><button aria-label="Close" data-ui>✕</button><small></small><strong></strong><a><span></span> ↗</a></div>
 <script type="module">
-import { api, getFish, fishPoint, planet, view } from "./tank.js";
-
-// 3x5 pixel font for the tags (they live in the tank, so they get its palette, dither and glow)
-const FONT = { A: "010101111101101", B: "110101110101110", C: "011100100100011", D: "110101101101110", E: "111100110100111", F: "111100110100100",
-  G: "011100101101011", H: "101101111101101", I: "111010010010111", K: "101101110101101", L: "100100100100111", M: "101111111101101",
-  N: "110101101101101", O: "010101101101010", P: "110101110100100", R: "110101110101101", S: "011100010001110", T: "111010010010010", W: "101101111111101" };
+import { api, getFish, fishPoint, planet, view, pointer, toWorldPt, isReduced, warp as fly, unwarp } from "./tank.js";
 
 // links + the plain list view
 const LINKS = {
@@ -138,9 +179,9 @@ const LINKS = {
 const attrs = l => `href="${l.url}"${l.url.startsWith("mailto:") ? "" : ' target="_blank" rel="noopener"'}`;
 
 document.body.insertAdjacentHTML("beforeend", `
-<button class="listbtn" data-ui aria-haspopup="dialog">≡ boring version</button>
+<button class="listbtn" data-ui aria-haspopup="dialog">Just the links</button>
 <dialog class="list" aria-label="All links">
-  <p class="list-h">JASON SAPUTRA<br><span>Product &amp; Interaction Designer</span></p>
+  <p class="list-h">Jason Saputra<span>Product &amp; interaction designer</span></p>
   <ul>${Object.values(LINKS).map(l => `<li><a ${attrs(l)}>${l.label}<small>${l.note}</small></a></li>`).join("")}</ul>
   <form method="dialog"><button>back to the fish</button></form>
 </dialog>`);
@@ -150,38 +191,54 @@ dlg.addEventListener("click", e => { if (e.target === dlg) dlg.close(); });
 
 // betta, goldfish, oranda
 const CREW = [
-  { k: "instagram", who: "betta", go: "follow", col: [120, 190, 255], say: "Sketches, motion, and the occasional lunch photo." },
-  { k: "linkedin", who: "goldfish", go: "connect", col: [255, 150, 60], say: "Very professional. Forgets it's on LinkedIn every three seconds." },
-  { k: "email", who: "oranda", go: "say hi", col: [255, 120, 120], say: "The one with the big brain. Actually reads the inbox." },
+  { k: "instagram", who: "betta", go: "follow", col: [120, 190, 255] },
+  { k: "linkedin", who: "goldfish", go: "connect", col: [255, 150, 60] },
+  { k: "email", who: "oranda", go: "say hi", col: [255, 120, 120] },
 ];
-const bubble = document.querySelector(".bubble"), halo = document.querySelector(".halo"), hint = document.querySelector(".hint");
+const bubble = document.querySelector(".bubble"), halo = document.querySelector(".halo"), focusEl = document.querySelector(".focus"), hint = document.querySelector(".hint");
 const setLink = (a, url) => { a.href = url; if (url.startsWith("mailto:")) { a.removeAttribute("target"); a.removeAttribute("rel"); } else { a.target = "_blank"; a.rel = "noopener"; } };
 
 const tags = CREW.map(({ k, who }) => {
   const l = LINKS[k], a = document.createElement("a");
-  a.className = "ftag fade"; a.setAttribute("data-ui", ""); a.textContent = l.label;
+  a.className = "ftag fade"; a.setAttribute("data-ui", ""); a.textContent = l.label; const col = `rgba(${CREW.find(c => c.k === k).col},.75)`, th = document.createElement("i"); th.className = "thread fade"; a.style.setProperty("--tag", col); th.style.setProperty("--tag", col);
   a.setAttribute("aria-label", `${l.label}, ${l.note} (the ${who} has it)`); setLink(a, l.url);
-  document.body.append(a);
-  return { a, text: l.label.toUpperCase(), x: 0, y: 0, vx: 0, vy: 0, ax: 0, ay: 0, depth: 0, init: false };
+  document.body.append(th, a);
+  return { a, th, x: 0, y: 0, vx: 0, vy: 0, ax: 0, ay: 0, depth: 0, init: false };
 });
 
 const pl = document.createElement("a"); pl.className = "planet fade"; setLink(pl, LINKS.site.url);
-pl.innerHTML = `<i class="ring"></i><span class="sr">${LINKS.site.note} ↗<em>the mothership</em></span>`; pl.setAttribute("aria-label", "Website, " + LINKS.site.note);
+pl.innerHTML = `<i class="ring"></i><span>Website<em>${LINKS.site.note} ↗</em></span>`; pl.setAttribute("aria-label", "Website, " + LINKS.site.note);
 document.body.append(pl);
+// click the planet: the fish turn to it, rings ripple out, the stars streak and the view falls into it, a white flash, then the site opens here.
+// Cmd/Ctrl/Shift/middle-click keep the normal new tab; reduced motion goes straight there.
+const warp = document.createElement("div"); warp.className = "warp"; document.body.append(warp);
+pl.addEventListener("click", e => {
+  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button) return;
+  e.preventDefault(); release();
+  if (isReduced()) { location.href = LINKS.site.url; return; }
+  const p = planet(); warp.style.setProperty("--x", p.x + "px"); warp.style.setProperty("--y", p.y + "px");
+  [pointer.x, pointer.y] = toWorldPt(p.x, p.y); pointer.on = true;   // the fish's lure, aimed at the planet
+  document.documentElement.classList.add("warping"); fly();
+  setTimeout(() => { location.href = LINKS.site.url; }, 1550);
+});
+addEventListener("pageshow", () => { document.documentElement.classList.remove("warping"); pointer.on = false; unwarp(); }); // back button: tank as it was
 function placePlanet() { const p = planet(); if (!p) return; Object.assign(pl.style, { left: p.x - p.r + "px", top: p.y - p.r + "px", width: 2 * p.r + "px", height: 2 * p.r + "px" }); pl.classList.toggle("left", p.x < innerWidth / 2); }
 
 let held = null, heldT = 0;
 function hold(i) {
   const f = getFish()[i], c = CREW[i], l = LINKS[c.k]; release();
   held = i; heldT = 10; f.hold = { x: f.x, y: f.y };
-  bubble.querySelector("small").textContent = `${l.label} · via ${c.who}`; bubble.querySelector("a span").textContent = c.go; bubble.querySelector("strong").textContent = l.note; bubble.querySelector("p").textContent = c.say;
+  bubble.querySelector("small").textContent = l.label; bubble.querySelector("a span").textContent = c.go; bubble.querySelector("strong").textContent = l.note;
+  bubble.style.setProperty("--tag", `rgba(${c.col},.75)`);
   setLink(bubble.querySelector("a"), l.url);
-  bubble.classList.remove("on"); void bubble.offsetWidth; bubble.classList.add("on"); halo.classList.add("on"); 
+  bubble.classList.remove("on"); void bubble.offsetWidth; bubble.classList.add("on"); halo.classList.add("on");
+  document.documentElement.classList.add("focused"); tags.forEach((t, k) => { t.a.classList.toggle("held", k === i); t.th.classList.toggle("held", k === i); });
   hint.classList.add("gone");
 }
 function release() {
   if (held != null) getFish()[held].hold = null;
   held = null; bubble.classList.remove("on"); halo.classList.remove("on");
+  document.documentElement.classList.remove("focused"); tags.forEach(t => { t.a.classList.remove("held"); t.th.classList.remove("held"); });
 }
 bubble.querySelector("button").onclick = release;
 addEventListener("keydown", e => { if (e.key === "Escape") release(); });
@@ -205,54 +262,38 @@ api.onFrame = dt => {
   const fish = getFish();
   fish.forEach((f, i) => {
     const t = tags[i], tail = fishPoint(f, .55); // hangs under the middle of the body
-    if (!t.init) { t.x = tail[0]; t.y = tail[1] + LEN; t.init = true; t.a.style.visibility = "visible"; }
+    if (!t.init) { t.x = tail[0]; t.y = tail[1] + LEN; t.init = true; t.a.style.visibility = t.th.style.visibility = "visible"; }
     // pendulum: gravity + spring toward hanging under the knot, damped; the string can't stretch
     t.vx += ((tail[0] - t.x) * 6 - t.vx * 2.6) * dt; t.vy += ((tail[1] + LEN - t.y) * 6 - t.vy * 2.6 + 220) * dt;
     t.x += t.vx * dt; t.y += t.vy * dt;
     let dx = t.x - tail[0], dy = t.y - tail[1], d = Math.hypot(dx, dy) || 1;
     if (d > LEN) { t.x = tail[0] + dx * LEN / d; t.y = tail[1] + dy * LEN / d; const vr = (t.vx * dx + t.vy * dy) / d; if (vr > 0) { t.vx -= vr * dx / d; t.vy -= vr * dy / d; } dx = t.x - tail[0]; dy = t.y - tail[1]; d = LEN; }
     t.ax = tail[0]; t.ay = tail[1]; t.depth = Math.min(1, Math.max(0, (f.z + 3.5) / 7));
-    const { PX } = view(), w = (t.text.length * 4 + 2) * PX, h = 9 * PX;
-    Object.assign(t.a.style, { width: w + 24 + "px", height: h + 24 + "px", transform: `translate(${t.x - w / 2 - 12}px, ${t.y - 12}px)` });
+    t.w = t.a.offsetWidth; // re-read: the display font may land after the first frame
+    t.a.style.transform = `translate(${(t.x - t.w / 2).toFixed(1)}px, ${t.y.toFixed(1)}px)`;
+    const tx = t.x - tail[0], ty = t.y + 4 - tail[1]; // thread: knot on the fish -> top of the label
+    t.th.style.width = Math.hypot(tx, ty).toFixed(1) + "px"; t.th.style.transform = `translate(${tail[0].toFixed(1)}px, ${tail[1].toFixed(1)}px) rotate(${Math.atan2(ty, tx)}rad)`;
     if (held === i) {
       const head = fishPoint(f, .15), mid = fishPoint(f, .5), tl = fishPoint(f, 1), r = Math.max(44, Math.hypot(head[0] - tl[0], head[1] - tl[1]) * .7);
       Object.assign(halo.style, { width: 2 * r + "px", height: 2 * r + "px", left: mid[0] - r + "px", top: mid[1] - r + "px" });
+      focusEl.style.setProperty("--x", mid[0] + "px"); focusEl.style.setProperty("--y", mid[1] + "px"); focusEl.style.setProperty("--r", r * 2.5 + "px"); // the clear spot follows the fish
       const bw = 230, bh = bubble.offsetHeight, below = mid[1] - r - bh - 16 < 50;
       const bx = Math.min(innerWidth - bw - 12, Math.max(12, mid[0] - bw / 2)), by = below ? mid[1] + r + 14 : mid[1] - r - bh - 14;
-      bubble.classList.toggle("below", below);
       bubble.style.transform = `translate(${bx}px, ${by}px)`;
-      bubble.querySelector(".tip").style.left = Math.min(bw - 18, Math.max(18, mid[0] - bx)) + "px";
     }
   });
   if (held != null && (heldT -= dt) < 0) release();
 };
 setTimeout(() => hint.classList.add("gone"), 9000);
 
-// labels are drawn last (after the fish glow and the dither): crisp, outlined, and always above every fish body and fin
-// pixel label: dark outline, a little coloured glow above, light letters, underline in its colour
-function label(text, cx, y0, [r, gg, b], v, mul, add, set) {
-  const tw = text.length * 4 - 1, x0 = Math.round(cx - tw / 2), glyphs = [];
-  [...text].forEach((ch, c) => { const f = FONT[ch]; if (!f) return; for (let j = 0; j < 15; j++) if (f[j] === "1") glyphs.push([x0 + c * 4 + j % 3, y0 + (j / 3 | 0)]); });
-  glyphs.forEach(([x, y]) => { for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (dx || dy) mul(x + dx, y + dy, .3); add(x, y - 1, r * .25, gg * .25, b * .25); });
-  for (let x = -1; x <= tw; x++) { mul(x0 + x, y0 + 6, .3); mul(x0 + x, y0 + 8, .3); }
-  glyphs.forEach(([x, y]) => set(x, y, Math.min(255, (190 + r * .25) * v), Math.min(255, (180 + gg * .25) * v), Math.min(255, (160 + b * .25) * v)));
-  for (let x = 0; x < tw; x++) set(x0 + x, y0 + 7, Math.min(255, r * .9 * v), Math.min(255, gg * .9 * v), Math.min(255, b * .9 * v));
-}
-// labels are drawn last (after the fish glow and the dither): crisp, outlined, and always above every fish body and fin
+// the planet's slow beacon ring, drawn in the tank's pixels so it reads as tappable
 api.onTop = (add, t, W, H, mul, set) => {
   const { PX } = view(), p = planet();
-  const pulse = t < 6 ? .5 + .5 * Math.sin(t * 5) * Math.max(0, 1 - Math.abs(t - 3) / 3) : 0; // a couple of "look at me" blinks on arrival
   if (p) { // the website: same label as the fish, plus a slow beacon ring so the planet reads as tappable
     const cx = p.x / PX, cy = p.y / PX, R = p.r / PX, beat = .5 + .5 * Math.sin(t * 2.2);
     for (let k = 0; k < 2; k++) { const rr = R + 4 + k * 3 + beat * 3, n = Math.ceil(rr * 6.3), q = (1 - beat * .6) * (k ? .35 : .7);
       for (let s = 0; s < n; s++) { const a = s / n * 6.283; add(Math.round(cx + Math.cos(a) * rr), Math.round(cy + Math.sin(a) * rr), 255 * q, 190 * q, 60 * q); } }
-    label("WEBSITE", cx, Math.round(cy + R + 8), [255, 190, 60], 1 + .3 * pulse, mul, add, set);
   }
-  tags.forEach((g, i) => {
-    if (!g.init) return;
-    const on = held === i, dim = held != null && !on ? .75 : 1;
-    label(g.text, g.x / PX, Math.round(g.y / PX), CREW[i].col, Math.min(1.3, dim * (1 + .3 * pulse + (on ? .3 : 0))), mul, add, set);
-  });
 };
 </script>
 </body>
