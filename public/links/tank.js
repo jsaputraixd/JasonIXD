@@ -611,9 +611,9 @@ function blur(src, dst, R, W, H) {
 }
 
 function build() {
-  // ~1/6 finer than 2/3 css px, snapped to whole device pixels so every tank pixel is the same size on screen
+  // ~2 css px (1.5 on phones), snapped to whole device pixels so every tank pixel is the same size on screen
   const dpr = devicePixelRatio || 1;
-  PX = Math.max(1, Math.round((innerWidth < 700 ? 2 : 3) * dpr * .84)) / dpr + (qual === 0 ? 1 : 0); // lowest quality: chunkier pixels
+  PX = Math.max(1, Math.round((innerWidth < 700 ? 1.5 : 2) * dpr)) / dpr + (qual === 0 ? .5 : 0); // fine enough to read through; lowest quality: back to the old, chunkier size
   W = Math.max(64, Math.ceil(innerWidth / PX)); H = Math.max(64, Math.ceil(innerHeight / PX));
   cv.width = fc.width = W; cv.height = fc.height = H;
   UNIT = Math.min(W, H) / 6.5;
