@@ -956,6 +956,12 @@ function frame(ms) {
   renderer.render(scene, camera);
   fctx.clearRect(0, 0, W, H); fctx.imageSmoothingQuality = "high"; fctx.drawImage(glc, 0, 0, W, H);
   const fd = fctx.getImageData(0, 0, W, H).data;
+  // fresh from the egg the betta still glows in the egg's colours (the silhouette you just watched), cooling to its own blue as the burst fades
+  const hot = IN && it < SWIM && fish[0].burst > 0 ? ss(0, 1.2, fish[0].burst) : 0;
+  if (hot) for (let i = 0; i < fd.length; i += 4) if (fd[i + 3]) {
+    const o = hv((fd[i] * .3 + fd[i + 1] * .45 + fd[i + 2] * .25) / 255 * 1.6);
+    fd[i] = lerp(fd[i], HEATL[o], hot); fd[i + 1] = lerp(fd[i + 1], HEATL[o + 1], hot); fd[i + 2] = lerp(fd[i + 2], HEATL[o + 2], hot);
+  }
   renderSky(clock); buf.set(sky); drawStars(clock); drawFlares(clock); drawComet(rdt); drawShooters(rdt); api.onPixels?.(addPx, clock, W, H, mulPx); introMask(it);
   // glow at half resolution (premultiplied 2x2 average): 4x cheaper, and a halo is smooth anyway
   for (let y = 0, j = 0; y < GH; y++) for (let x = 0; x < GW; x++, j += 3) {
