@@ -476,7 +476,7 @@ function makeFish(id) {
   return { id, sp: S, group, body, fins, fogU, eyes, wen,
     ph3: rnd(0, 6), gph: rnd(0, 6), bob: rnd(0, 6), beat: 1, mode: 1, mt: rnd(0, 1), flare: 0, idle: 0,
     x: rnd(-TW, TW) * .8, y: rnd(-TH, TH) * .8, z: rnd(-DEPTH, DEPTH) * .8, vx: rnd(-1, 1), vy: 0, vz: rnd(-1, 1),
-    L: S.L * rnd(.95, 1.1), max: rnd(.5, .75), ph: rnd(0, 6), ph2: rnd(0, 6), speed: .5, pitch: 0,
+    L: S.L * rnd(.95, 1.1), max: rnd(.75, 1), ph: rnd(0, 6), ph2: rnd(0, 6), speed: .5, pitch: 0,
     tx: 0, ty: 0, tz: 0, tt: 0, yaw: 0, yawRate: 0, roll: 0, lured: false };
 }
 
@@ -528,24 +528,25 @@ function update(f, dt) {
   } else {
     if ((f.tt -= dt) < 0 || Math.hypot(f.tx - f.x, f.ty - f.y, f.tz - f.z) < 1) {
       f.tx = rnd(-TW, TW) * .8; f.ty = lerp(wy0, TH * .8, Math.random()); f.tz = rnd(-DEPTH, DEPTH) * .9; f.tt = rnd(5, 10);
-      for (let i = 0; i < 12 && (inKeep(f.tx, f.ty, 1) || inZone(f.tx, f.ty, 1.2)); i++) { f.tx = rnd(-TW, TW) * .8; f.ty = lerp(wy0, TH * .8, Math.random()); }
+      for (let i = 0; i < 12 && (inKeep(f.tx, f.ty, 1) || inZone(f.tx, f.ty, 1.2) || Math.hypot(f.tx - f.x, f.ty - f.y) < Math.min(TW, TH) * .9); i++) { f.tx = rnd(-TW, TW) * .8; f.ty = lerp(wy0, TH * .8, Math.random()); }
+      if (inKeep(f.tx, f.ty, 1)) f.ty = keep.t + 1.2; // out of tries: never aim behind the name
     }
     tx = f.tx; ty = f.ty; tz = f.tz;
   }
   // burst-and-coast: 2–3 strong tail beats (~0.5 s each), then a decelerating glide
-  if ((f.mt -= dt) < 0) { f.mode ^= 1; f.mt = f.mode ? rnd(.9, 1.3) : f.chase ? rnd(.5, 1.1) : rnd(2.8, 4.5); if (f.mode) f.stroke = 0; } // one deep stroke, then a long coast
+  if ((f.mt -= dt) < 0) { f.mode ^= 1; f.mt = f.mode ? rnd(.9, 1.3) : f.chase ? rnd(.5, 1.1) : rnd(1.4, 2.4); if (f.mode) f.stroke = 0; } // one deep stroke, then a long coast
   f.beat = lerp(f.beat, f.mode ? 1 : .15, 1 - Math.pow(.02, dt));
-  let dx = tx - f.x, dy = (ty - f.y) * (lured ? 1 : .6), dz = tz - f.z; // tall phone screens: climb/dive freely when called
-  const dl = Math.hypot(dx, dy, dz) || 1, want = f.max * (f.mode ? (lured ? 1.6 : 1.5) : .5) * (.45 + .55 * Math.min(1, dl / 2)), gain = f.mode ? 1.6 : .16;
+  let dx = tx - f.x, dy = (ty - f.y) * (lured || H > W ? 1 : .6), dz = tz - f.z; // tall phone screens: climb/dive freely when called
+  const dl = Math.hypot(dx, dy, dz) || 1, want = f.max * (f.mode ? (lured ? 1.6 : 1.5) : .8) * (.45 + .55 * Math.min(1, dl / 2)), gain = f.mode ? 1.6 : .16;
   let ax = (dx / dl * want - f.vx) * gain, ay = (dy / dl * want - f.vy) * gain, az = (dz / dl * want - f.vz) * gain;
   let sx = ax, sz = az; // what the seek wanted, before we stop it from braking: this still decides which way to turn
   { const hx = Math.cos(f.yaw), hz2 = Math.sin(f.yaw), fw = ax * hx + az * hz2;
     if (fw < 0) { ax -= fw * hx; az -= fw * hz2; } } // a target behind us never makes the fish brake: it keeps swimming forward and arcs round
   ay += Math.sin(f.bob += dt * .8) * .12 * (1 - f.beat); // buoyancy drift while gliding
-  const fx = ax, fz = az, m = lured ? 1 : 2.4, k = 4; // fx/fz: seek accel after the no-braking filter; walls, name block and neighbours add on top
+  const fx = ax, fz = az, m = lured ? 1 : 2.4, mx = Math.min(m, TW * .3), my = Math.min(m, TH * .3), k = 4; // walls push from a margin that fits the tank: a phone is only ~2.6 units from centre to edge // fx/fz: seek accel after the no-braking filter; walls, name block and neighbours add on top
   const ps = CAMD / (CAMD + f.z), BX = TW / ps, BY = TH / ps; // tank edge at this fish's depth, so it never drifts off screen
-  if (f.x > BX - m) ax -= (f.x - BX + m) * k; if (f.x < -BX + m) ax += (-BX + m - f.x) * k;
-  if (f.y > BY - m) ay -= (f.y - BY + m) * k; if (f.y < -BY + m) ay += (-BY + m - f.y) * k;
+  if (f.x > BX - mx) ax -= (f.x - BX + mx) * k; if (f.x < -BX + mx) ax += (-BX + mx - f.x) * k;
+  if (f.y > BY - my) ay -= (f.y - BY + my) * k; if (f.y < -BY + my) ay += (-BY + my - f.y) * k;
   if (f.z > DEPTH - m) az -= (f.z - DEPTH + m) * k; if (f.z < -DEPTH + m) az += (-DEPTH + m - f.z) * k;
   const kx = f.x * ps, ky = f.y * ps; // where the fish sits on screen: a near fish projects further into the corner than its world x/y say
   if (!f.hold && inKeep(kx, ky, 1.4)) { // steer clear of the name block: up and out, harder the deeper in
@@ -585,7 +586,7 @@ function update(f, dt) {
   // with limited, eased angular speed (wider, slower arcs when gliding), and velocity follows the head
   let dyaw = Math.atan2(f.vz + sz, f.vx + sx) - f.yaw; // heading wanted ~1 s ahead
   dyaw = Math.atan2(Math.sin(dyaw), Math.cos(dyaw)); // shortest way round
-  const maxT = .14 + .2 * f.beat + (lured ? .5 : 0) + (f.chase ? .35 : 0); // rad/s: ~8°/s gliding, ~20°/s mid-burst, quicker when called
+  const maxT = .22 + .24 * f.beat + (lured ? .5 : 0) + (f.chase ? .35 : 0); // rad/s: ~8°/s gliding, ~20°/s mid-burst, quicker when called
   f.yawRate = lerp(f.yawRate, clamp(dyaw * .6, -maxT, maxT), 1 - Math.pow(.5, dt));
   f.turn = lerp(f.turn || 0, dyaw, 1 - Math.pow(.1, dt)); // how sharp the turn being made is
   // body curve eases in/out over ~3 s (max .3/s) so the bend never snaps; deeper for sharper turns
@@ -686,7 +687,7 @@ function build() {
   PX = Math.max(1, Math.round((innerWidth < 700 ? 1.25 : 1.5) * dpr)) / dpr + (qual === 0 ? .5 : 0); // fine enough to read through; lowest quality: back to the old, chunkier size
   W = Math.max(64, Math.ceil(innerWidth / PX)); H = Math.max(64, Math.ceil(innerHeight / PX));
   cv.width = fc.width = W; cv.height = fc.height = H;
-  UNIT = Math.min(W, H) / 6.5;
+  UNIT = Math.min(Math.min(W, H) / 6.5, 85 / PX); // ponytail: fixed cap; desktops get a smaller fish in a bigger tank, phones are unaffected
   TW = W / 2 / UNIT - .6; TH = H / 2 / UNIT - .5;
   img = ctx.createImageData(W, H); buf = img.data;
   GW = Math.ceil(W / 2); GH = Math.ceil(H / 2);
