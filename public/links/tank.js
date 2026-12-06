@@ -100,6 +100,17 @@ function bakeSky() {
 // additive tint per layer at full density, cycling slowly; warm = colour of the lit halftone dots
 const TINT0 = [[9,38,42],[11,25,68],[32,15,60],[8,42,38]], TINT1 = [[60,15,52],[22,28,88],[68,25,15],[70,20,45]];
 const WARM = [[220,88,30],[235,70,80],[250,120,40]];
+// lit dust warms up through the nebula's colours instead of popping out of the black as flat orange:
+// faint edge dots are violet, then wine and rose, the cycling warm colour at the heart, amber where it's hottest
+const EMBER = [[.12, [40,22,70]], [.28, [104,30,96]], [.46, [205,48,76]], [.64, null], [.86, [255,190,100]]]; // null = the warm colour
+const RAMP = new Float32Array(64 * 3);
+function ramp(wc) {
+  for (let q = 0, k = 0; q < 64; q++) {
+    const l = q / 63; while (k < EMBER.length - 2 && l > EMBER[k + 1][0]) k++;
+    const [a, A] = EMBER[k], [b, B] = EMBER[k + 1], f = ss(a, b, l);
+    for (let c = 0; c < 3; c++) RAMP[q * 3 + c] = lerp((A || wc)[c], (B || wc)[c], f);
+  }
+}
 const DRIFT = [[.9, .25, 0], [-1.7, .5, 2], [2.6, -.7, 4]]; // half-res px/s per layer (far -> near) + wobble phase
 function cyc(keys, t, T) {
   const p = ((t / T) % 1) * keys.length, i = p | 0, f = ss(0, 1, p - i), a = keys[i], b = keys[(i + 1) % keys.length];
@@ -107,7 +118,7 @@ function cyc(keys, t, T) {
 }
 function renderSky(t) {
   const breath = .5 - .5 * Math.cos(t * 2 * Math.PI / 9), br = .8 + .4 * breath * (reduce ? .3 : 1);
-  const t0 = cyc(TINT0, t, 80), t1 = cyc(TINT1, t + 30, 110), wc = cyc(WARM, t, 60);
+  const t0 = cyc(TINT0, t, 80), t1 = cyc(TINT1, t + 30, 110); ramp(cyc(WARM, t, 60));
   for (let L = 0; L < 3; L++) { // sample coordinates: breathing scale about the centre, drift + wobble, wrap
     const [vx, vy, ph] = DRIFT[L], s = .5 * (1 + (reduce ? 0 : .015 * breath * (L + 1) / 3)), c = cols[L];
     const ox = vx * t + 3 * Math.sin(t * .05 + ph), oy = vy * t + 2 * Math.sin(t * .04 + ph * 1.3);
@@ -131,8 +142,9 @@ function renderSky(t) {
       let r = base[i] + (n0 * t0[0] + n1 * t1[0]) * br, g = base[i + 1] + (n0 * t0[1] + n1 * t1[1]) * br, b = base[i + 2] + (n0 * t0[2] + n1 * t1[2]) * br;
       r += (26 - r) * dd; g += (14 - g) * dd; b += (16 - b) * dd; // dust lanes pass in front
       const cx = x % 3 - 1;
-      if (lit > .12 && cx * cx + cy2 <= lit * lit * 2.6) { if (lit > .8) { r = 255; g = 190; b = 100; } else { r = wc[0]; g = wc[1]; b = wc[2]; } }
-      else if (lit > .15) { r += 40 * lit; g += 12 * lit; }
+      const e3 = (lit < 1 ? lit * 63 | 0 : 63) * 3;
+      if (lit > .12 && cx * cx + cy2 <= lit * lit * 2.6) { r = RAMP[e3]; g = RAMP[e3 + 1]; b = RAMP[e3 + 2]; }
+      else if (lit > .15) { const w = .25 * lit; r += RAMP[e3] * w; g += RAMP[e3 + 1] * w; b += RAMP[e3 + 2] * w; } // the gaps glow faintly in the same colour
       sky[o] = r; sky[o + 1] = g; sky[o + 2] = b;
     }
   }
@@ -464,7 +476,7 @@ function makeFish(id) {
   return { id, sp: S, group, body, fins, fogU, eyes, wen,
     ph3: rnd(0, 6), gph: rnd(0, 6), bob: rnd(0, 6), beat: 1, mode: 1, mt: rnd(0, 1), flare: 0, idle: 0,
     x: rnd(-TW, TW) * .8, y: rnd(-TH, TH) * .8, z: rnd(-DEPTH, DEPTH) * .8, vx: rnd(-1, 1), vy: 0, vz: rnd(-1, 1),
-    L: S.L * rnd(.95, 1.1), max: rnd(.5, .75), ph: rnd(0, 6), ph2: rnd(0, 6), speed: .5, pitch: 0,
+    L: S.L * rnd(.95, 1.1), max: rnd(.75, 1), ph: rnd(0, 6), ph2: rnd(0, 6), speed: .5, pitch: 0,
     tx: 0, ty: 0, tz: 0, tt: 0, yaw: 0, yawRate: 0, roll: 0, lured: false };
 }
 
@@ -516,29 +528,31 @@ function update(f, dt) {
   } else {
     if ((f.tt -= dt) < 0 || Math.hypot(f.tx - f.x, f.ty - f.y, f.tz - f.z) < 1) {
       f.tx = rnd(-TW, TW) * .8; f.ty = lerp(wy0, TH * .8, Math.random()); f.tz = rnd(-DEPTH, DEPTH) * .9; f.tt = rnd(5, 10);
-      for (let i = 0; i < 12 && (inKeep(f.tx, f.ty, 1) || inZone(f.tx, f.ty, 1.2)); i++) { f.tx = rnd(-TW, TW) * .8; f.ty = lerp(wy0, TH * .8, Math.random()); }
+      for (let i = 0; i < 12 && (inKeep(f.tx, f.ty, 1) || inZone(f.tx, f.ty, 1.2) || Math.hypot(f.tx - f.x, f.ty - f.y) < Math.min(TW, TH) * .9); i++) { f.tx = rnd(-TW, TW) * .8; f.ty = lerp(wy0, TH * .8, Math.random()); }
+      if (inKeep(f.tx, f.ty, 1)) f.ty = keep.t + 1.2; // out of tries: never aim behind the name
     }
     tx = f.tx; ty = f.ty; tz = f.tz;
   }
   // burst-and-coast: 2–3 strong tail beats (~0.5 s each), then a decelerating glide
-  if ((f.mt -= dt) < 0) { f.mode ^= 1; f.mt = f.mode ? rnd(.9, 1.3) : f.chase ? rnd(.5, 1.1) : rnd(2.8, 4.5); if (f.mode) f.stroke = 0; } // one deep stroke, then a long coast
+  if ((f.mt -= dt) < 0) { f.mode ^= 1; f.mt = f.mode ? rnd(.9, 1.3) : f.chase ? rnd(.5, 1.1) : rnd(1.4, 2.4); if (f.mode) f.stroke = 0; } // one deep stroke, then a long coast
   f.beat = lerp(f.beat, f.mode ? 1 : .15, 1 - Math.pow(.02, dt));
-  let dx = tx - f.x, dy = (ty - f.y) * (lured ? 1 : .6), dz = tz - f.z; // tall phone screens: climb/dive freely when called
-  const dl = Math.hypot(dx, dy, dz) || 1, want = f.max * (f.mode ? (lured ? 1.6 : 1.5) : .5) * (.45 + .55 * Math.min(1, dl / 2)), gain = f.mode ? 1.6 : .16;
+  let dx = tx - f.x, dy = (ty - f.y) * (lured || H > W ? 1 : .6), dz = tz - f.z; // tall phone screens: climb/dive freely when called
+  const dl = Math.hypot(dx, dy, dz) || 1, want = f.max * (f.mode ? (lured ? 1.6 : 1.5) : .8) * (.45 + .55 * Math.min(1, dl / 2)), gain = f.mode ? 1.6 : .16;
   let ax = (dx / dl * want - f.vx) * gain, ay = (dy / dl * want - f.vy) * gain, az = (dz / dl * want - f.vz) * gain;
   let sx = ax, sz = az; // what the seek wanted, before we stop it from braking: this still decides which way to turn
   { const hx = Math.cos(f.yaw), hz2 = Math.sin(f.yaw), fw = ax * hx + az * hz2;
     if (fw < 0) { ax -= fw * hx; az -= fw * hz2; } } // a target behind us never makes the fish brake: it keeps swimming forward and arcs round
   ay += Math.sin(f.bob += dt * .8) * .12 * (1 - f.beat); // buoyancy drift while gliding
-  const fx = ax, fz = az, m = lured ? 1 : 2.4, k = 4; // fx/fz: seek accel after the no-braking filter; walls, name block and neighbours add on top
+  const fx = ax, fz = az, m = lured ? 1 : 2.4, mx = Math.min(m, TW * .3), my = Math.min(m, TH * .3), k = 4; // walls push from a margin that fits the tank: a phone is only ~2.6 units from centre to edge // fx/fz: seek accel after the no-braking filter; walls, name block and neighbours add on top
   const ps = CAMD / (CAMD + f.z), BX = TW / ps, BY = TH / ps; // tank edge at this fish's depth, so it never drifts off screen
-  if (f.x > BX - m) ax -= (f.x - BX + m) * k; if (f.x < -BX + m) ax += (-BX + m - f.x) * k;
-  if (f.y > BY - m) ay -= (f.y - BY + m) * k; if (f.y < -BY + m) ay += (-BY + m - f.y) * k;
+  if (f.x > BX - mx) ax -= (f.x - BX + mx) * k; if (f.x < -BX + mx) ax += (-BX + mx - f.x) * k;
+  if (f.y > BY - my) ay -= (f.y - BY + my) * k; if (f.y < -BY + my) ay += (-BY + my - f.y) * k;
   if (f.z > DEPTH - m) az -= (f.z - DEPTH + m) * k; if (f.z < -DEPTH + m) az += (-DEPTH + m - f.z) * k;
-  if (!f.hold && inKeep(f.x, f.y, 1.4)) { // steer clear of the name block: up and out, harder the deeper in
-    const pr = keep.r + 1.4 - f.x, pt = keep.t + 1.4 - f.y;
+  const kx = f.x * ps, ky = f.y * ps; // where the fish sits on screen: a near fish projects further into the corner than its world x/y say
+  if (!f.hold && inKeep(kx, ky, 1.4)) { // steer clear of the name block: up and out, harder the deeper in
+    const pr = keep.r + 1.4 - kx, pt = keep.t + 1.4 - ky;
     if (pt <= pr) ay += Math.min(pt, 2.5) * 5; else ax += Math.min(pr, 2.5) * 5;
-    if (f.x < keep.r && f.y < keep.t) f.y += Math.min(pt, 1) * 4 * dt; // already inside: slide out so it's never stuck underneath
+    if (kx < keep.r && ky < keep.t) { if (pt <= pr) f.y += Math.min(pt, 1) * 4 * dt; else f.x += Math.min(pr, 1) * 4 * dt; } // already inside: slide out the short way so it's never stuck underneath
   }
   if (warpT < 0) for (const z of zones) { // swim round the planet and its label, never over them (the warp pulls them in on purpose)
     const zx = f.x - z.x, zy = f.y - z.y, d = Math.hypot(zx, zy) || .01, R = z.r + f.L * .9;
@@ -572,7 +586,7 @@ function update(f, dt) {
   // with limited, eased angular speed (wider, slower arcs when gliding), and velocity follows the head
   let dyaw = Math.atan2(f.vz + sz, f.vx + sx) - f.yaw; // heading wanted ~1 s ahead
   dyaw = Math.atan2(Math.sin(dyaw), Math.cos(dyaw)); // shortest way round
-  const maxT = .14 + .2 * f.beat + (lured ? .5 : 0) + (f.chase ? .35 : 0); // rad/s: ~8°/s gliding, ~20°/s mid-burst, quicker when called
+  const maxT = .22 + .24 * f.beat + (lured ? .5 : 0) + (f.chase ? .35 : 0); // rad/s: ~8°/s gliding, ~20°/s mid-burst, quicker when called
   f.yawRate = lerp(f.yawRate, clamp(dyaw * .6, -maxT, maxT), 1 - Math.pow(.5, dt));
   f.turn = lerp(f.turn || 0, dyaw, 1 - Math.pow(.1, dt)); // how sharp the turn being made is
   // body curve eases in/out over ~3 s (max .3/s) so the bend never snaps; deeper for sharper turns
@@ -673,7 +687,7 @@ function build() {
   PX = Math.max(1, Math.round((innerWidth < 700 ? 1.25 : 1.5) * dpr)) / dpr + (qual === 0 ? .5 : 0); // fine enough to read through; lowest quality: back to the old, chunkier size
   W = Math.max(64, Math.ceil(innerWidth / PX)); H = Math.max(64, Math.ceil(innerHeight / PX));
   cv.width = fc.width = W; cv.height = fc.height = H;
-  UNIT = Math.min(W, H) / 6.5;
+  UNIT = Math.min(Math.min(W, H) / 6.5, 85 / PX); // ponytail: fixed cap; desktops get a smaller fish in a bigger tank, phones are unaffected
   TW = W / 2 / UNIT - .6; TH = H / 2 / UNIT - .5;
   img = ctx.createImageData(W, H); buf = img.data;
   GW = Math.ceil(W / 2); GH = Math.ceil(H / 2);
@@ -687,7 +701,7 @@ function build() {
   // open water above the card (tall phones): roam there; otherwise use the whole tank
   const rv = document.querySelector("[data-reserve]"), top = rv ? -(rv.getBoundingClientRect().top / PX - H / 2) / UNIT : -TH;
   const kr = document.querySelector(".credits")?.getBoundingClientRect(); // name block, bottom-left
-  keep = kr ? { r: (kr.right / PX - W / 2) / UNIT + .6, t: -(kr.top / PX - H / 2) / UNIT + .4 + 56 / PX / UNIT } : null; // + room for the label hanging under the fish
+  keep = kr ? { r: (kr.right / PX - W / 2) / UNIT + .6 + 60 / PX / UNIT, t: -(kr.top / PX - H / 2) / UNIT + .4 + 56 / PX / UNIT } : null; // + room for the label hanging under the fish (and half its width)
   wy0 = TH - top > 3.5 ? top - 1 : -TH * .75;
   camera.aspect = W / H; camera.fov = 2 * Math.atan(H / 2 / UNIT / CAMD) * 180 / Math.PI; camera.updateProjectionMatrix();
   if (!fish.length) fish = Array.from({ length: 3 }, (_, i) => makeFish(i)); // one betta, one goldfish, one oranda
@@ -943,6 +957,12 @@ function frame(ms) {
   renderer.render(scene, camera);
   fctx.clearRect(0, 0, W, H); fctx.imageSmoothingQuality = "high"; fctx.drawImage(glc, 0, 0, W, H);
   const fd = fctx.getImageData(0, 0, W, H).data;
+  // fresh from the egg the betta still glows in the egg's colours (the silhouette you just watched), cooling to its own blue as the burst fades
+  const hot = IN && it < SWIM && fish[0].burst > 0 ? ss(0, 1.2, fish[0].burst) : 0;
+  if (hot) for (let i = 0; i < fd.length; i += 4) if (fd[i + 3]) {
+    const o = hv((fd[i] * .3 + fd[i + 1] * .45 + fd[i + 2] * .25) / 255 * 1.6);
+    fd[i] = lerp(fd[i], HEATL[o], hot); fd[i + 1] = lerp(fd[i + 1], HEATL[o + 1], hot); fd[i + 2] = lerp(fd[i + 2], HEATL[o + 2], hot);
+  }
   renderSky(clock); buf.set(sky); drawStars(clock); drawFlares(clock); drawComet(rdt); drawShooters(rdt); api.onPixels?.(addPx, clock, W, H, mulPx); introMask(it);
   // glow at half resolution (premultiplied 2x2 average): 4x cheaper, and a halo is smooth anyway
   for (let y = 0, j = 0; y < GH; y++) for (let x = 0; x < GW; x++, j += 3) {

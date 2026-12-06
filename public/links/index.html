@@ -7,7 +7,17 @@
 <title>Jason Saputra — Dream Think Build</title>
 <meta name="description" content="Jason Saputra, product and interaction designer. Dream, think, build.">
 <meta name="theme-color" content="#030408">
-<script>document.documentElement.classList.add("js"); setTimeout(() => document.documentElement.classList.add("ready"), 6000);</script>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<!-- link previews (LinkedIn, iMessage, Slack): og.png is a frame of the tank with the name -->
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://www.jasonixd.com/links">
+<meta property="og:title" content="Jason Saputra — Dream Think Build">
+<meta property="og:description" content="Product and interaction designer. Tap a fish to find me.">
+<meta property="og:image" content="https://www.jasonixd.com/links/og.png">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Pixel-art fish swimming in a deep-space tank beside the name Jason Saputra">
+<meta name="twitter:card" content="summary_large_image">
+<script>document.documentElement.classList.add("js"); setTimeout(() => { const d = document.documentElement; if (!d.classList.contains("intro")) d.classList.add("ready"); }, 6000); /* fallback if the tank never starts; during the intro the tank says when */</script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -19,12 +29,11 @@
   canvas#tank { position: fixed; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; touch-action: none; }
   .js canvas#tank, .js .fade { opacity: 0; transition: opacity 1.2s ease; }
   .ready canvas#tank, .ready .fade { opacity: 1; }
-  .intro canvas#tank { opacity: 1; transition: none; } .intro .listbtn, .intro a.planet { opacity: 0; } .listbtn, a.planet { transition: opacity 1.2s ease; }
+  .intro canvas#tank { opacity: 1; transition: none; } .intro .listbtn, .intro a.planet, .intro a.ftag, .intro i.thread { opacity: 0; } /* nothing labels a fish until the egg has hatched and they have all swum in */ .listbtn, a.planet { transition: opacity 1.2s ease; }
   .intro.ready .credits h1 { animation: type .9s cubic-bezier(.2,.7,.2,1) both; } @keyframes type { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
   a { color: inherit; }
   :focus-visible { outline: 2px solid var(--cream); outline-offset: 3px; }
 
-  /* the plain list: screen readers, keyboards, people in a hurry */
   /* the plain list: screen readers, keyboards, people in a hurry. Sits on the name's bottom line, same voice. */
   .listbtn { position: fixed; z-index: 20; right: max(26px, env(safe-area-inset-right)); bottom: calc(max(26px, env(safe-area-inset-bottom)) - 22px); /* text sits on the motto's baseline */
     padding: 14px 0; min-height: 40px; border: 0; background: none; cursor: pointer; font: 700 12px/1 var(--disp); letter-spacing: .2em; text-transform: uppercase;
@@ -70,8 +79,9 @@
   .credits p { margin-top: 12px; font: 400 15px/1.35 var(--mono); color: rgba(255,240,215,.78); }
   .credits .motto { margin-top: 8px; font: 500 11px/1 var(--mono); letter-spacing: .24em; color: rgba(255,170,90,.85); }
   .hint { position: fixed; z-index: 2; left: max(22px, env(safe-area-inset-left)); top: max(22px, env(safe-area-inset-top)); pointer-events: none; white-space: nowrap;
-    font: 600 10px/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: rgba(255,244,220,.8); padding: 8px 10px; background: rgba(3,4,8,.6);
-    border: 1px solid rgba(255,244,220,.18); transition: opacity .6s ease; }
+    font: 600 10px/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: rgba(255,244,220,.8); padding: 8px 4px;
+    text-shadow: 0 0 2px rgba(3,4,8,.9), 0 0 10px rgba(3,4,8,.85); transition: opacity .6s ease; }
+  .hint::before { content: ""; position: absolute; z-index: -1; inset: -14px -26px; background: radial-gradient(closest-side, rgba(3,4,8,.8), rgba(3,4,8,.5) 55%, rgba(3,4,8,0)); } /* a pool of dark, no box */
   .hint i { font-style: normal; color: var(--yellow); }
   .hint.gone { opacity: 0; }
 
