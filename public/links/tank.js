@@ -100,6 +100,17 @@ function bakeSky() {
 // additive tint per layer at full density, cycling slowly; warm = colour of the lit halftone dots
 const TINT0 = [[9,38,42],[11,25,68],[32,15,60],[8,42,38]], TINT1 = [[60,15,52],[22,28,88],[68,25,15],[70,20,45]];
 const WARM = [[220,88,30],[235,70,80],[250,120,40]];
+// lit dust warms up through the nebula's colours instead of popping out of the black as flat orange:
+// faint edge dots are violet, then wine and rose, the cycling warm colour at the heart, amber where it's hottest
+const EMBER = [[.12, [40,22,70]], [.28, [104,30,96]], [.46, [205,48,76]], [.64, null], [.86, [255,190,100]]]; // null = the warm colour
+const RAMP = new Float32Array(64 * 3);
+function ramp(wc) {
+  for (let q = 0, k = 0; q < 64; q++) {
+    const l = q / 63; while (k < EMBER.length - 2 && l > EMBER[k + 1][0]) k++;
+    const [a, A] = EMBER[k], [b, B] = EMBER[k + 1], f = ss(a, b, l);
+    for (let c = 0; c < 3; c++) RAMP[q * 3 + c] = lerp((A || wc)[c], (B || wc)[c], f);
+  }
+}
 const DRIFT = [[.9, .25, 0], [-1.7, .5, 2], [2.6, -.7, 4]]; // half-res px/s per layer (far -> near) + wobble phase
 function cyc(keys, t, T) {
   const p = ((t / T) % 1) * keys.length, i = p | 0, f = ss(0, 1, p - i), a = keys[i], b = keys[(i + 1) % keys.length];
@@ -107,7 +118,7 @@ function cyc(keys, t, T) {
 }
 function renderSky(t) {
   const breath = .5 - .5 * Math.cos(t * 2 * Math.PI / 9), br = .8 + .4 * breath * (reduce ? .3 : 1);
-  const t0 = cyc(TINT0, t, 80), t1 = cyc(TINT1, t + 30, 110), wc = cyc(WARM, t, 60);
+  const t0 = cyc(TINT0, t, 80), t1 = cyc(TINT1, t + 30, 110); ramp(cyc(WARM, t, 60));
   for (let L = 0; L < 3; L++) { // sample coordinates: breathing scale about the centre, drift + wobble, wrap
     const [vx, vy, ph] = DRIFT[L], s = .5 * (1 + (reduce ? 0 : .015 * breath * (L + 1) / 3)), c = cols[L];
     const ox = vx * t + 3 * Math.sin(t * .05 + ph), oy = vy * t + 2 * Math.sin(t * .04 + ph * 1.3);
@@ -131,8 +142,9 @@ function renderSky(t) {
       let r = base[i] + (n0 * t0[0] + n1 * t1[0]) * br, g = base[i + 1] + (n0 * t0[1] + n1 * t1[1]) * br, b = base[i + 2] + (n0 * t0[2] + n1 * t1[2]) * br;
       r += (26 - r) * dd; g += (14 - g) * dd; b += (16 - b) * dd; // dust lanes pass in front
       const cx = x % 3 - 1;
-      if (lit > .12 && cx * cx + cy2 <= lit * lit * 2.6) { if (lit > .8) { r = 255; g = 190; b = 100; } else { r = wc[0]; g = wc[1]; b = wc[2]; } }
-      else if (lit > .15) { r += 40 * lit; g += 12 * lit; }
+      const e3 = (lit < 1 ? lit * 63 | 0 : 63) * 3;
+      if (lit > .12 && cx * cx + cy2 <= lit * lit * 2.6) { r = RAMP[e3]; g = RAMP[e3 + 1]; b = RAMP[e3 + 2]; }
+      else if (lit > .15) { const w = .25 * lit; r += RAMP[e3] * w; g += RAMP[e3 + 1] * w; b += RAMP[e3 + 2] * w; } // the gaps glow faintly in the same colour
       sky[o] = r; sky[o + 1] = g; sky[o + 2] = b;
     }
   }
@@ -535,10 +547,11 @@ function update(f, dt) {
   if (f.x > BX - m) ax -= (f.x - BX + m) * k; if (f.x < -BX + m) ax += (-BX + m - f.x) * k;
   if (f.y > BY - m) ay -= (f.y - BY + m) * k; if (f.y < -BY + m) ay += (-BY + m - f.y) * k;
   if (f.z > DEPTH - m) az -= (f.z - DEPTH + m) * k; if (f.z < -DEPTH + m) az += (-DEPTH + m - f.z) * k;
-  if (!f.hold && inKeep(f.x, f.y, 1.4)) { // steer clear of the name block: up and out, harder the deeper in
-    const pr = keep.r + 1.4 - f.x, pt = keep.t + 1.4 - f.y;
+  const kx = f.x * ps, ky = f.y * ps; // where the fish sits on screen: a near fish projects further into the corner than its world x/y say
+  if (!f.hold && inKeep(kx, ky, 1.4)) { // steer clear of the name block: up and out, harder the deeper in
+    const pr = keep.r + 1.4 - kx, pt = keep.t + 1.4 - ky;
     if (pt <= pr) ay += Math.min(pt, 2.5) * 5; else ax += Math.min(pr, 2.5) * 5;
-    if (f.x < keep.r && f.y < keep.t) f.y += Math.min(pt, 1) * 4 * dt; // already inside: slide out so it's never stuck underneath
+    if (kx < keep.r && ky < keep.t) { if (pt <= pr) f.y += Math.min(pt, 1) * 4 * dt; else f.x += Math.min(pr, 1) * 4 * dt; } // already inside: slide out the short way so it's never stuck underneath
   }
   if (warpT < 0) for (const z of zones) { // swim round the planet and its label, never over them (the warp pulls them in on purpose)
     const zx = f.x - z.x, zy = f.y - z.y, d = Math.hypot(zx, zy) || .01, R = z.r + f.L * .9;
@@ -687,7 +700,7 @@ function build() {
   // open water above the card (tall phones): roam there; otherwise use the whole tank
   const rv = document.querySelector("[data-reserve]"), top = rv ? -(rv.getBoundingClientRect().top / PX - H / 2) / UNIT : -TH;
   const kr = document.querySelector(".credits")?.getBoundingClientRect(); // name block, bottom-left
-  keep = kr ? { r: (kr.right / PX - W / 2) / UNIT + .6, t: -(kr.top / PX - H / 2) / UNIT + .4 + 56 / PX / UNIT } : null; // + room for the label hanging under the fish
+  keep = kr ? { r: (kr.right / PX - W / 2) / UNIT + .6 + 60 / PX / UNIT, t: -(kr.top / PX - H / 2) / UNIT + .4 + 56 / PX / UNIT } : null; // + room for the label hanging under the fish (and half its width)
   wy0 = TH - top > 3.5 ? top - 1 : -TH * .75;
   camera.aspect = W / H; camera.fov = 2 * Math.atan(H / 2 / UNIT / CAMD) * 180 / Math.PI; camera.updateProjectionMatrix();
   if (!fish.length) fish = Array.from({ length: 3 }, (_, i) => makeFish(i)); // one betta, one goldfish, one oranda
