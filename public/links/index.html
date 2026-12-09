@@ -18,11 +18,13 @@
 <meta property="og:image:alt" content="Pixel-art fish swimming in a deep-space tank beside the name Jason Saputra">
 <meta name="twitter:card" content="summary_large_image">
 <script>document.documentElement.classList.add("js"); setTimeout(() => { const d = document.documentElement; if (!d.classList.contains("intro")) d.classList.add("ready"); }, 6000); /* fallback if the tank never starts; during the intro the tank says when */</script>
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="preload" href="ink.woff2" as="font" type="font/woff2" crossorigin><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
   :root { --ink:#030408; --orange:#e8621f; --red:#aa281c; --yellow:#ffbe3c; --cream:#fff4dc; --amber:#ff9a4a;
-    --mono: "IBM Plex Mono", ui-monospace, monospace; --disp: "Cinzel Decorative", Georgia, serif; }
+    --mono: "IBM Plex Mono", ui-monospace, monospace; --disp: "Jason Ink", "IBM Plex Mono", ui-monospace, monospace; }
+  /* the hand-inked lettering from the card, as a font (card/glyphs.py builds it); missing glyphs like ↗ fall back to Plex */
+  @font-face { font-family: "Jason Ink"; src: url(ink.woff2) format("woff2"); font-weight: 100 900; font-display: block; }
   * { box-sizing: border-box; margin: 0; }
   html, body { height: 100%; background: var(--ink); color: var(--cream); overflow: hidden; }
   body { font-family: var(--mono); overscroll-behavior: none; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
@@ -48,10 +50,11 @@
   }
   /* the list itself: dark glass, the card's name on top, hairlines of light between links */
   dialog.list { margin: auto; width: min(360px, 90vw); padding: 34px 30px 26px; color: var(--cream); text-align: center; border: 0; border-radius: 28px;
-    background: radial-gradient(120% 90% at 50% 0%, rgba(40,18,24,.92), rgba(6,8,16,.94) 60%); box-shadow: 0 0 60px rgba(255,120,50,.14), inset 0 0 0 1px rgba(255,210,150,.12); }
+    background: radial-gradient(120% 90% at 50% 0%, rgba(40,18,24,.6), rgba(6,8,16,.68) 60%); box-shadow: 0 0 60px rgba(255,120,50,.14), inset 0 0 0 1px rgba(255,210,150,.12); }
   dialog.list[open] { animation: rise .45s cubic-bezier(.2,.7,.2,1); }
-  dialog.list::backdrop { background: rgba(3,4,8,.55); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+  dialog.list::backdrop { background: rgba(3,4,8,.4); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
   .list-h { font: 700 24px/1.05 var(--disp); letter-spacing: .03em; color: #fff8ea; text-shadow: 0 0 14px rgba(255,150,60,.5); margin-bottom: 22px; }
+  .list-h img { display: block; margin: 0 auto; height: 22px; width: auto; filter: drop-shadow(0 0 7px rgba(255,150,60,.5)); }
   .list-h span { display: block; margin-top: 10px; font: 400 13px var(--mono); letter-spacing: 0; color: rgba(255,240,215,.62); text-shadow: none; }
   dialog.list ul { list-style: none; padding: 0; }
   dialog.list li + li { background: linear-gradient(90deg, transparent, rgba(255,190,110,.35), transparent) top / 100% 1px no-repeat; }
@@ -76,6 +79,9 @@
   /* the card's name: inscriptional capitals, lit warm by the egg */
   .credits h1 { font: 700 clamp(34px, 6.2vw, 72px)/1.04 var(--disp); color: var(--cream); letter-spacing: .02em;
     text-shadow: 0 0 2px rgba(3,4,8,.9), 0 0 12px rgba(3,4,8,.8), 0 0 18px rgba(255,150,60,.5), 0 0 46px rgba(255,100,40,.28); }
+  /* the name is the card's hand-inked lettering (drawn by card/glyphs.py in the link-tree folder), not a font */
+  .credits h1 img { display: block; height: clamp(62px, 11.4vw, 132px); width: auto; max-width: 100%;
+    filter: drop-shadow(0 0 2px rgba(3,4,8,.9)) drop-shadow(0 0 10px rgba(3,4,8,.75)) drop-shadow(0 0 16px rgba(255,150,60,.45)); }
   .credits p { margin-top: 12px; font: 400 15px/1.35 var(--mono); color: rgba(255,240,215,.78); }
   .credits .motto { margin-top: 8px; font: 500 11px/1 var(--mono); letter-spacing: .24em; color: rgba(255,170,90,.85); }
   .hint { position: fixed; z-index: 2; left: max(22px, env(safe-area-inset-left)); top: max(22px, env(safe-area-inset-top)); pointer-events: none; white-space: nowrap;
@@ -168,7 +174,7 @@
 <canvas id="tank" aria-hidden="true"></canvas>
 <div class="scrim fade" aria-hidden="true"></div>
 <div class="credits fade">
-  <h1>Jason<br>Saputra</h1>
+  <h1><img src="name.svg" alt="Jason Saputra"></h1>
   <p>Product &amp; interaction designer</p>
   <p class="motto">DREAM <i>·</i> THINK <i>·</i> BUILD</p>
 </div>
@@ -191,7 +197,7 @@ const attrs = l => `href="${l.url}"${l.url.startsWith("mailto:") ? "" : ' target
 document.body.insertAdjacentHTML("beforeend", `
 <button class="listbtn" data-ui aria-haspopup="dialog">Just the links</button>
 <dialog class="list" aria-label="All links">
-  <p class="list-h">Jason Saputra<span>Product &amp; interaction designer</span></p>
+  <p class="list-h"><img src="name-line.svg" alt="Jason Saputra"><span>Product &amp; interaction designer</span></p>
   <ul>${Object.values(LINKS).map(l => `<li><a ${attrs(l)}>${l.label}<small>${l.note}</small></a></li>`).join("")}</ul>
   <form method="dialog"><button>back to the fish</button></form>
 </dialog>`);
